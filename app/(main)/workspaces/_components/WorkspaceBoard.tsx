@@ -95,13 +95,13 @@ export function WorkspaceBoard({ workspaces }: { workspaces: BoardWorkspace[] })
         {WORKSPACE_STATUSES.map((column) => {
           const columnWorkspaces = columnItems(items, column.status);
           return (
-            <div key={column.status} className="flex flex-col rounded-2xl border border-white/6 bg-[#121319]/80 backdrop-blur-md p-2 shadow-lg">
-              <div className="flex items-center justify-between px-3 py-2.5 text-xs font-semibold tracking-wider text-zinc-400 uppercase">
+            <div key={column.status} className="glass-surface flex flex-col rounded-2xl p-2">
+              <div className="flex items-center justify-between px-3 py-2.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                 <span className="flex items-center gap-2">
-                  <span className="size-1.5 rounded-full bg-amber-400/80" />
+                  <span className="size-1.5 rounded-full bg-amber-500/80 dark:bg-amber-400/80" />
                   {column.title}
                 </span>
-                <span className="px-2 py-0.5 rounded-full bg-white/5 text-[10px] font-mono text-zinc-400 border border-white/5">
+                <span className="px-2 py-0.5 rounded-full bg-foreground/5 text-[10px] font-mono text-muted-foreground border border-border dark:bg-white/5 dark:border-white/5">
                   {columnWorkspaces.length}
                 </span>
               </div>
@@ -117,7 +117,7 @@ export function WorkspaceBoard({ workspaces }: { workspaces: BoardWorkspace[] })
                     }`}
                   >
                     {columnWorkspaces.length === 0 && !snapshot.isDraggingOver && (
-                      <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-white/6 p-6 text-center text-xs text-zinc-500">
+                      <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-border dark:border-white/6 p-6 text-center text-xs text-muted-foreground">
                         Drop workspaces here
                       </div>
                     )}
@@ -135,7 +135,7 @@ export function WorkspaceBoard({ workspaces }: { workspaces: BoardWorkspace[] })
                                       variant="ghost"
                                       size="icon"
                                       aria-label="Workspace options"
-                                      className="size-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 text-zinc-400 hover:text-white hover:bg-white/10 rounded-lg transition-all cursor-pointer"
+                                      className="size-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 text-muted-foreground hover:text-foreground hover:bg-muted dark:hover:bg-white/10 rounded-lg transition-all cursor-pointer"
                                     >
                                       <MoreHorizontal className="size-4" />
                                     </Button>

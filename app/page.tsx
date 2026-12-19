@@ -1,7 +1,7 @@
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BrandMascot } from "@/components/BrandMascot";
 import { MapAnnotations } from "./_components/MapAnnotations";
 import { HeroVideo } from "@/components/HeroVideo";
 import { LazyPricingPlans } from "@/components/LazyPricingPlans";
@@ -33,7 +33,7 @@ export default function Home() {
             >
               Start building free <ArrowRight className="size-4 stroke-[2.5]" />
             </Link>
-            <Button asChild size="lg" variant="outline" className="h-11 rounded-xl border-white/12 bg-white/4 hover:bg-white/8 text-sm font-medium text-zinc-200">
+            <Button asChild size="lg" variant="outline" className="glass-surface h-11 rounded-xl text-sm font-medium text-foreground hover:bg-foreground/[0.06] dark:hover:bg-white/[0.08]">
               <Link href="#how-it-works">See how it works</Link>
             </Button>
           </div>
@@ -46,7 +46,7 @@ export default function Home() {
       </section>
 
       {/* Social proof — short and factual since there's no real customer logos yet at early access */}
-      <section className="border-t border-white/10 px-6 py-10 md:px-10">
+      <section className="border-t border-border/70 px-6 py-10 md:px-10">
         <div className="mx-auto flex max-w-5xl flex-col items-center gap-8 text-center sm:flex-row sm:justify-between sm:text-left">
           <p className="text-sm text-muted-foreground">
             Built for teams who sketch first and write specs second
@@ -63,7 +63,7 @@ export default function Home() {
           The rows' copy lives in _data/landing.ts. */}
       <section
         id="product"
-        className="border-t border-white/10 px-6 py-24 md:px-10"
+        className="border-t border-border/70 px-6 py-24 md:px-10"
       >
         <div className="mx-auto max-w-5xl">
           <div className="max-w-xl">
@@ -96,7 +96,7 @@ export default function Home() {
       {/* How it works — sets expectations for the shape-by-shape drawing before the CTA */}
       <section
         id="how-it-works"
-        className="border-t border-white/10 px-6 py-24 md:px-10"
+        className="border-t border-border/70 px-6 py-24 md:px-10"
       >
         <div className="mx-auto max-w-5xl">
           <SectionLabel>02 · The route</SectionLabel>
@@ -120,7 +120,7 @@ export default function Home() {
       {/* Pricing: the same plans, prices and checkout as the pricing page, straight from Clerk */}
       <section
         id="pricing"
-        className="border-t border-white/10 px-6 py-24 md:px-10"
+        className="border-t border-border/70 px-6 py-24 md:px-10"
       >
         <div className="mx-auto mb-12 max-w-5xl text-center">
           <SectionLabel>03 · Pricing</SectionLabel>
@@ -135,16 +135,10 @@ export default function Home() {
       </section>
 
       {/* Closing CTA, back over the map so the page opens and closes on it */}
-      <section className="topo-bg border-t border-white/10 px-6 py-28 md:px-10">
+      <section className="topo-bg border-t border-border/70 px-6 py-28 md:px-10">
         <MapAnnotations />
         <div className="mx-auto flex max-w-3xl flex-col items-center gap-6 text-center">
-          <Image
-            src="/brand/mascot-dark.png"
-            alt=""
-            width={40}
-            height={40}
-            className="opacity-80"
-          />
+          <BrandMascot size={40} className="opacity-80" />
           <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">
             Give your workspace a collaborator
           </h2>
@@ -157,7 +151,7 @@ export default function Home() {
         </div>
       </section>
 
-      <footer className="border-t border-white/10 px-6 py-8 text-center text-sm text-muted-foreground md:px-10">
+      <footer className="border-t border-border/70 px-6 py-8 text-center text-sm text-muted-foreground md:px-10">
         © {new Date().getFullYear()} Outpost. Built for agentic collaboration.
       </footer>
     </div>
@@ -186,7 +180,7 @@ function SurfaceRow({
       }`}
     >
       <div className="flex-1">
-        <div className="flex size-10 items-center justify-center rounded-lg bg-primary/15 text-primary">
+        <div className="flex size-10 items-center justify-center rounded-xl border border-primary/25 bg-primary/12 text-primary backdrop-blur-md shadow-sm">
           {icon}
         </div>
         <h3 className="mt-4 text-xl font-medium">{title}</h3>
@@ -235,7 +229,7 @@ function Step({
         <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-primary/60 font-mono text-[10px] text-primary">
           {number}
         </span>
-        <span className="h-px flex-1 border-t border-dashed border-white/15" />
+        <span className="h-px flex-1 border-t border-dashed border-foreground/15" />
       </div>
       <h3 className="mt-4 font-medium">{title}</h3>
       <p className="mt-2 text-sm text-muted-foreground">{children}</p>

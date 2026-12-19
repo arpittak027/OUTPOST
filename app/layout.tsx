@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
-import { ClerkProvider } from "@clerk/nextjs";
-import { dark } from "@clerk/ui/themes";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppShell } from "@/components/AppShell";
+import { ThemeProvider } from "@/components/ThemeProvider";
+import { ThemedClerkProvider } from "@/components/ThemedClerkProvider";
 import { UpgradeDialogProvider } from "@/components/UpgradeDialog";
 import "./globals.css";
 
@@ -55,26 +55,23 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    // Outpost is dark-only, so Clerk's baseTheme is hardcoded to dark rather than synced to a toggle.
-    <ClerkProvider
-      appearance={{
-        theme: dark,
-        variables: { colorPrimary: "oklch(0.74 0.16 55)" },
-      }}
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${geistSans.variable} ${geistMono.variable} ${bricolage.variable} h-full antialiased`}
     >
-      <html
-        lang="en"
-        className={`dark ${geistSans.variable} ${geistMono.variable} ${bricolage.variable} h-full antialiased`}
-      >
-        <body className="min-h-full flex flex-col">
-          <TooltipProvider>
-            <UpgradeDialogProvider>
-              <AppShell>{children}</AppShell>
-            </UpgradeDialogProvider>
-          </TooltipProvider>
-          <Toaster richColors />
-        </body>
-      </html>
-    </ClerkProvider>
+      <body className="min-h-full flex flex-col">
+        <ThemeProvider>
+          <ThemedClerkProvider>
+            <TooltipProvider>
+              <UpgradeDialogProvider>
+                <AppShell>{children}</AppShell>
+              </UpgradeDialogProvider>
+            </TooltipProvider>
+            <Toaster richColors />
+          </ThemedClerkProvider>
+        </ThemeProvider>
+      </body>
+    </html>
   );
 }

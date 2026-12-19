@@ -29,10 +29,10 @@ export function WorkspaceCard({
 }) {
   return (
     <div
-      className={`group relative flex h-38 flex-col gap-1.5 rounded-xl border p-4 shadow-md transition-all duration-200 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/60 ${
+      className={`glass-surface card-interactive group relative flex h-38 flex-col gap-1.5 rounded-xl p-4 ${
         highlighted
-          ? "border-amber-500/60 bg-[#191b26] ring-2 ring-amber-500/20 shadow-amber-500/10"
-          : "border-white/8 bg-[#15161f] hover:border-amber-500/40 hover:bg-[#181a25]"
+          ? "border-amber-500/60 bg-amber-50/70 ring-2 ring-amber-500/20 shadow-amber-500/15 dark:bg-amber-500/[0.08]"
+          : ""
       }`}
     >
       {/* after:inset-0 stretches the link over the whole card, so `actions` can sit on top
@@ -41,7 +41,7 @@ export function WorkspaceCard({
         <Link
           href={`/workspace/${workspace.id}`}
           draggable={false}
-          className="line-clamp-2 pr-2 text-sm leading-snug font-semibold text-zinc-100 group-hover:text-amber-300 transition-colors after:absolute after:inset-0"
+          className="line-clamp-2 pr-2 text-sm leading-snug font-semibold text-foreground group-hover:text-amber-600 dark:group-hover:text-amber-300 transition-colors after:absolute after:inset-0"
         >
           {workspace.name}
         </Link>
@@ -49,13 +49,13 @@ export function WorkspaceCard({
       </div>
 
       {workspace.description && (
-        <p className="line-clamp-2 text-xs leading-relaxed text-zinc-400">{workspace.description}</p>
+        <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{workspace.description}</p>
       )}
 
-      <div className="mt-auto flex items-center justify-between gap-2 text-[11px] text-zinc-400 pt-2 border-t border-white/4">
+      <div className="mt-auto flex items-center justify-between gap-2 text-[11px] text-muted-foreground pt-2 border-t border-border/60 dark:border-white/4">
         {/* Relative time can differ by a minute between the server and browser render. */}
         <span className="flex min-w-0 items-center gap-1.5" suppressHydrationWarning>
-          <span className="size-1.5 rounded-full bg-amber-400/80 group-hover:animate-ping" />
+          <span className="size-1.5 rounded-full bg-amber-500/80 dark:bg-amber-400/80 group-hover:animate-ping" />
           <span className="truncate" suppressHydrationWarning>
             {showStatus && `${statusTitle(workspace.status)} · `}
             {formatDistanceToNow(workspace.lastActivity, { addSuffix: true })}
@@ -74,7 +74,7 @@ function CreatorAvatar({ creator }: { creator: WorkspaceCardData["creator"] }) {
   ) : (
     <span
       title={name}
-      className="flex size-5 shrink-0 items-center justify-center rounded-full bg-white/10 text-[10px] font-medium text-foreground"
+      className="flex size-5 shrink-0 items-center justify-center rounded-full bg-foreground/10 dark:bg-white/10 text-[10px] font-medium text-foreground"
     >
       {name.charAt(0).toUpperCase()}
     </span>

@@ -1,11 +1,12 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { auth } from "@clerk/nextjs/server";
 import { KanbanSquare, Plus } from "lucide-react";
 import { compareDesc } from "date-fns";
 import { checkUser } from "@/actions/check-user";
 import { describeServerError } from "@/lib/db-error";
 import { prisma } from "@/lib/prisma";
-import { getWorkspaceScope } from "@/lib/workspace-scope";
+import { getOrganizationName, scopeWhere } from "@/lib/workspace-scope";
 import { withLastActivity, workspaceCardSelect } from "@/lib/workspace-status";
 import { Button } from "@/components/ui/button";
 import { RouteErrorState } from "@/components/RouteErrorState";
@@ -17,8 +18,11 @@ const RECENT_COUNT = 4;
 
 export default async function DashboardPage() {
   let user = null;
+  let orgId: string | null | undefined;
   try {
-    user = await checkUser();
+    const [resolvedUser, session] = await Promise.all([checkUser(), auth()]);
+    user = resolvedUser;
+    orgId = session.orgId;
   } catch (error) {
     console.error("[dashboard] checkUser failed:", error);
     return <RouteErrorState title="Could not load dashboard" message={describeServerError(error)} />;
@@ -30,9 +34,12 @@ export default async function DashboardPage() {
     ReturnType<typeof prisma.workspace.findMany<{ select: typeof workspaceCardSelect }>>
   > = [];
   try {
-    const scope = await getWorkspaceScope(user.id);
-    orgName = scope.orgName;
-    workspaces = await prisma.workspace.findMany({ where: scope.where, select: workspaceCardSelect });
+    const [resolvedOrgName, rows] = await Promise.all([
+      getOrganizationName(orgId),
+      prisma.workspace.findMany({ where: scopeWhere(orgId, user.id), select: workspaceCardSelect }),
+    ]);
+    orgName = resolvedOrgName;
+    workspaces = rows;
   } catch (error) {
     console.error("[dashboard] Failed to load workspaces:", error);
     return <RouteErrorState title="Could not load workspaces" message={describeServerError(error)} />;
@@ -79,7 +86,7 @@ export default async function DashboardPage() {
         </div>
 
         {workspaces.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-white/10 py-10 text-center text-sm text-muted-foreground">
+          <p className="rounded-xl border border-dashed border-border dark:border-white/10 py-10 text-center text-sm text-muted-foreground">
             No workspaces yet. Describe what you want to plan above to start
             one.
           </p>

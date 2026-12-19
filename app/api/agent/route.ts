@@ -6,7 +6,7 @@ import { agentToolDefs } from "@/lib/agent-tools";
 import { PROMPT_LIMIT_ERROR } from "@/lib/plan-limits";
 import { prisma } from "@/lib/prisma";
 import { getPromptUsage, recordPrompt } from "@/lib/billing";
-import { canAccessWorkspace } from "@/lib/workspace-access";
+import { hasWorkspaceAccess } from "@/lib/workspace-access";
 
 export const maxDuration = 30;
 export const dynamic = "force-dynamic";
@@ -101,10 +101,6 @@ function sanitizeMessages(messages: UIMessage[]): UIMessage[] {
 }
 
 export async function POST(req: Request) {
-  // Fast JWT session verification (0ms network latency)
-  const { userId, orgId } = await auth();
-  if (!userId) return new Response("Unauthorized", { status: 401 });
-
   if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim()) {
     return Response.json(
       { error: "missing_api_key", message: "GOOGLE_GENERATIVE_AI_API_KEY is not configured on the server." },
@@ -112,17 +108,20 @@ export async function POST(req: Request) {
     );
   }
 
-  let body: {
+  type AgentBody = {
     messages: UIMessage[];
     workspaceId: string;
     canvasContext: string | null;
     docContext: string | null;
   };
-  try {
-    body = await req.json();
-  } catch {
-    return new Response("Invalid request body", { status: 400 });
-  }
+
+  // Fast JWT session verification (0ms network latency) in parallel with JSON body parsing
+  const [{ userId, orgId }, body] = await Promise.all([
+    auth(),
+    req.json().catch(() => null as AgentBody | null),
+  ]);
+  if (!userId) return new Response("Unauthorized", { status: 401 });
+  if (!body) return new Response("Invalid request body", { status: 400 });
 
   const { messages, workspaceId, canvasContext, docContext } = body;
 
@@ -144,28 +143,12 @@ export async function POST(req: Request) {
       select: { id: true },
     }),
   ]);
-  if (!workspace) return new Response("Workspace not found", { status: 404 });
-
-  const isOwner = workspace.creator.clerkId === userId;
-  const isOrgMember = Boolean(workspace.clerkOrgId && workspace.clerkOrgId === orgId);
-  if (!isOwner && !isOrgMember && !(await canAccessWorkspace(workspaceId))) {
+  if (!(await hasWorkspaceAccess(workspace, userId, orgId)) || !workspace) {
     return new Response("Workspace not found", { status: 404 });
   }
 
   const ownerId = workspace.clerkOrgId ?? workspace.creator.clerkId;
   const isNewUserPrompt = messages.at(-1)?.role === "user";
-
-  // Prompt quota limit check (only for user-initiated prompts, not tool-result follow-ups)
-  if (isNewUserPrompt) {
-    try {
-      const { used, limit } = await getPromptUsage(ownerId);
-      if (used >= limit) {
-        return Response.json({ error: PROMPT_LIMIT_ERROR, used, limit }, { status: 402 });
-      }
-    } catch {
-      // Graceful pass-through if billing check is unavailable
-    }
-  }
 
   const sanitized = sanitizeMessages(messages);
   if (sanitized.length === 0) {
@@ -173,10 +156,22 @@ export async function POST(req: Request) {
   }
 
   try {
-    const modelMessages = await convertToModelMessages(sanitized, {
-      ignoreIncompleteToolCalls: true,
-      tools: agentToolDefs,
-    });
+    const [usageResult, modelMessages] = await Promise.all([
+      isNewUserPrompt
+        ? getPromptUsage(ownerId).catch(() => null)
+        : Promise.resolve(null),
+      convertToModelMessages(sanitized, {
+        ignoreIncompleteToolCalls: true,
+        tools: agentToolDefs,
+      }),
+    ]);
+
+    if (usageResult && usageResult.used >= usageResult.limit) {
+      return Response.json(
+        { error: PROMPT_LIMIT_ERROR, used: usageResult.used, limit: usageResult.limit },
+        { status: 402 }
+      );
+    }
 
     // Fast Gemini 3.5 Flash Lite model for responsive tool calling within serverless limits
     const result = streamText({

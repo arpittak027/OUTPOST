@@ -28,10 +28,11 @@ import { EntityTableShapeUtil } from "@/components/EntityTable/EntityTableShapeU
 import { AddEntityTableButton } from "@/components/EntityTable/AddEntityTableButton";
 import { snapArrowBindingToRow } from "@/components/EntityTable/snapArrowToRow";
 import { useWorkspaceEditors } from "@/components/WorkspaceEditorsContext";
+import { useTldrawColorScheme } from "@/hooks/use-tldraw-color-scheme";
 import { colorForUser } from "@/lib/utils";
 
 const SAVE_DEBOUNCE_MS = 1000;
-const SYNC_CONNECT_TIMEOUT_MS = 4000;
+const SYNC_CONNECT_TIMEOUT_MS = 2500;
 const shapeUtils = [EntityTableShapeUtil];
 const rawSyncUrl = process.env.NEXT_PUBLIC_TLDRAW_SYNC_URL?.trim().replace(/\/+$/, "");
 const SYNC_URL = rawSyncUrl || undefined;
@@ -137,6 +138,7 @@ function SyncedCanvas({
   currentUser,
   users,
   syncUrl,
+  initialColorScheme,
   latestSnapshotRef,
   onSyncFailed,
 }: {
@@ -145,6 +147,7 @@ function SyncedCanvas({
   currentUser: TldrawUser;
   users: SyncUsers;
   syncUrl: string;
+  initialColorScheme: "light" | "dark";
   latestSnapshotRef?: React.MutableRefObject<TLEditorSnapshot | null>;
   onSyncFailed: () => void;
 }) {
@@ -175,7 +178,7 @@ function SyncedCanvas({
       user={currentUser}
       onMount={handleMount}
       components={components}
-      colorScheme="dark"
+      colorScheme={initialColorScheme}
       shapeUtils={shapeUtils}
       licenseKey={process.env.NEXT_PUBLIC_TLDRAW_LICENSE_KEY}
     />
@@ -186,11 +189,13 @@ function StandaloneCanvas({
   workspaceId,
   initialSnapshot,
   currentUser,
+  initialColorScheme,
   latestSnapshotRef,
 }: {
   workspaceId: string;
   initialSnapshot: TLEditorSnapshot | null;
   currentUser: TldrawUser;
+  initialColorScheme: "light" | "dark";
   latestSnapshotRef?: React.MutableRefObject<TLEditorSnapshot | null>;
 }) {
   const { setCanvasEditor } = useWorkspaceEditors();
@@ -202,7 +207,7 @@ function StandaloneCanvas({
       user={currentUser}
       onMount={handleMount}
       components={components}
-      colorScheme="dark"
+      colorScheme={initialColorScheme}
       shapeUtils={shapeUtils}
       licenseKey={process.env.NEXT_PUBLIC_TLDRAW_LICENSE_KEY}
     />
@@ -219,6 +224,7 @@ export function CanvasEditor({
   latestSnapshotRef?: React.MutableRefObject<TLEditorSnapshot | null>;
 }) {
   const { user } = useUser();
+  const { initialColorScheme, colorSchemeAtom } = useTldrawColorScheme();
   const [syncUnavailable, setSyncUnavailable] = useState(false);
   const handleSyncFailed = useCallback(() => setSyncUnavailable(true), []);
   const userId = user?.id;
@@ -248,9 +254,10 @@ export function CanvasEditor({
         id: userId,
         name: userName,
         color: colorForUser(userId),
+        colorScheme: colorSchemeAtom.get(),
       })),
     });
-  }, [userId, userName]);
+  }, [userId, userName, colorSchemeAtom]);
 
   return (
     <div className="isolate h-full w-full relative [&_.tlui-layout__bottom]:bottom-4!">
@@ -261,6 +268,7 @@ export function CanvasEditor({
           currentUser={currentUser}
           users={users}
           syncUrl={SYNC_URL}
+          initialColorScheme={initialColorScheme}
           latestSnapshotRef={latestSnapshotRef}
           onSyncFailed={handleSyncFailed}
         />
@@ -269,6 +277,7 @@ export function CanvasEditor({
           workspaceId={workspaceId}
           initialSnapshot={initialSnapshot}
           currentUser={currentUser}
+          initialColorScheme={initialColorScheme}
           latestSnapshotRef={latestSnapshotRef}
         />
       )}

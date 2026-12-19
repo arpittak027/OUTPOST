@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import Image from "next/image";
 import { ArrowUp, Sparkles, Square, Wand2, X } from "lucide-react";
 import { isToolUIPart, isDynamicToolUIPart } from "ai";
 import type { WorkspaceAgentChat } from "@/hooks/use-workspace-agent-chat";
+import { BrandMascot } from "@/components/BrandMascot";
 import { Button } from "@/components/ui/button";
 import { MicButton } from "@/components/MicButton";
 import { useUpgradeDialog } from "@/components/UpgradeDialog";
@@ -56,7 +56,7 @@ export function AgentChatPanel({
   const isBusy = status === "submitted" || status === "streaming";
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    messagesEndRef.current?.scrollIntoView({ behavior: status === "streaming" ? "auto" : "smooth" });
   }, [messages, status]);
 
   const handleSend = () => {
@@ -90,24 +90,24 @@ export function AgentChatPanel({
   };
 
   return (
-    <div className="flex h-full w-full flex-col border-l border-white/6 bg-[#0f1015]">
+    <div className="flex h-full w-full flex-col border-l border-border/80 bg-background/65 backdrop-blur-xl dark:border-white/8 dark:bg-[#0f1015]/75">
       {/* Sidebar Header matching reference video */}
-      <div className="flex h-13 shrink-0 items-center justify-between border-b border-white/6 px-4">
+      <div className="glass-header flex h-13 shrink-0 items-center justify-between px-4">
         <div className="flex items-center gap-2">
-          <Image src="/brand/mascot-dark.png" alt="" width={18} height={18} className="size-4.5" />
-          <span className="text-sm font-semibold text-zinc-100">Agent</span>
+          <BrandMascot size={18} className="size-4.5" />
+          <span className="text-sm font-semibold text-foreground">Agent</span>
         </div>
 
         <div className="flex items-center gap-3">
           {/* Status badge from video: ● working (amber) or ● ready (emerald) */}
           <div className="flex items-center gap-1.5 text-xs font-medium">
             {isBusy ? (
-              <span className="flex items-center gap-1.5 text-amber-400">
-                <span className="size-2 rounded-full bg-amber-400 animate-pulse" />
+              <span className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
+                <span className="size-2 rounded-full bg-amber-500 dark:bg-amber-400 animate-pulse" />
                 working
               </span>
             ) : (
-              <span className="flex items-center gap-1.5 text-zinc-400">
+              <span className="flex items-center gap-1.5 text-muted-foreground">
                 <span className="size-1.5 rounded-full bg-emerald-500/80" />
                 ready
               </span>
@@ -117,7 +117,7 @@ export function AgentChatPanel({
           {onClose && (
             <button
               type="button"
-              className="size-6 rounded-md flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/5 transition-colors"
+              className="size-6 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted dark:hover:bg-white/5 transition-colors cursor-pointer"
               onClick={onClose}
               title="Collapse agent panel"
             >
@@ -130,9 +130,9 @@ export function AgentChatPanel({
       {/* Messages Scroll Area */}
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         {messages.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-white/10 p-5 text-center">
-            <Sparkles className="size-6 text-amber-400 mx-auto mb-2 opacity-80" />
-            <p className="text-xs leading-relaxed text-zinc-400">
+          <div className="glass-surface rounded-xl border-dashed p-5 text-center">
+            <Sparkles className="size-6 text-amber-500 dark:text-amber-400 mx-auto mb-2 opacity-80" />
+            <p className="text-xs leading-relaxed text-muted-foreground">
               Ask the agent to draw a diagram, write or edit the doc, or both. Say
               &ldquo;in the doc&rdquo; or &ldquo;on the canvas&rdquo; to target one side.
             </p>
@@ -147,10 +147,10 @@ export function AgentChatPanel({
 
               return (
                 <div key={message.id} className="space-y-1.5 animate-fade-in-up">
-                  <span className="text-[10px] font-bold tracking-widest text-zinc-400 uppercase px-1">
+                  <span className="text-[10px] font-bold tracking-widest text-muted-foreground uppercase px-1">
                     YOU
                   </span>
-                  <div className="rounded-xl border border-white/8 bg-[#181922] px-4 py-3 text-sm leading-relaxed text-zinc-100 shadow-sm">
+                  <div className="glass-surface rounded-xl px-4 py-3 text-sm leading-relaxed text-foreground">
                     {textContent}
                   </div>
                 </div>
@@ -166,16 +166,16 @@ export function AgentChatPanel({
                     return (
                       <div
                         key={i}
-                        className="rounded-lg border border-white/6 bg-[#14151b] p-3 text-xs text-zinc-300 space-y-1.5"
+                        className="glass-surface rounded-lg p-3 text-xs text-foreground space-y-1.5"
                       >
-                        <div className="flex items-center gap-1.5 text-amber-400/80 font-medium">
+                        <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400/80 font-medium">
                           <Wand2 className={`size-3 shrink-0 ${isStreaming ? "animate-pulse" : ""}`} />
                           <span className="text-[10px] uppercase tracking-wider">
                             {part.text ? "Agent reasoning" : "Thinking..."}
                           </span>
                         </div>
                         {part.text && (
-                          <p className="text-[12px] leading-relaxed text-zinc-400 font-sans">
+                          <p className="text-[12px] leading-relaxed text-muted-foreground font-sans">
                             {part.text}
                           </p>
                         )}
@@ -187,7 +187,7 @@ export function AgentChatPanel({
                     return (
                       <div
                         key={i}
-                        className="rounded-xl border border-white/6 bg-[#16171e] p-3 text-xs leading-relaxed text-zinc-200"
+                        className="glass-surface rounded-xl p-3 text-xs leading-relaxed text-foreground"
                       >
                         {part.text}
                       </div>
@@ -205,23 +205,23 @@ export function AgentChatPanel({
                     return (
                       <div
                         key={i}
-                        className={`flex items-center justify-between rounded-lg border px-3 py-2 text-xs transition-all ${
+                        className={`flex items-center justify-between rounded-lg border px-3 py-2 text-xs transition-all backdrop-blur-md ${
                           isDone
-                            ? "border-white/6 bg-[#16171e] hover:bg-[#1a1c24] text-zinc-300"
-                            : "border-amber-500/25 bg-amber-500/5 text-amber-200 animate-pulse"
+                            ? "glass-surface hover:border-amber-500/30 text-foreground"
+                            : "border-amber-500/30 bg-amber-500/12 text-amber-800 dark:border-amber-500/25 dark:bg-amber-500/8 dark:text-amber-200 animate-pulse"
                         }`}
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <span
                             className={`flex size-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
                               isDone
-                                ? "bg-amber-500/15 text-amber-400"
-                                : "bg-amber-500/20 text-amber-300"
+                                ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                                : "bg-amber-500/20 text-amber-700 dark:text-amber-300"
                             }`}
                           >
                             {isDone ? "✓" : "◌"}
                           </span>
-                          <span className="font-mono text-[11px] text-zinc-300 truncate">
+                          <span className="font-mono text-[11px] truncate">
                             {formatToolSummary(toolName, args)}
                           </span>
                         </div>
@@ -237,18 +237,18 @@ export function AgentChatPanel({
         )}
 
         {isBusy && (
-          <div className="flex items-center gap-2 text-xs text-amber-400/90 py-1 px-1 animate-pulse">
+          <div className="flex items-center gap-2 text-xs text-amber-600 dark:text-amber-400/90 py-1 px-1 animate-pulse">
             <span className="inline-flex gap-1">
-              <span className="size-1.5 animate-bounce rounded-full bg-amber-400 [animation-delay:-0.3s]" />
-              <span className="size-1.5 animate-bounce rounded-full bg-amber-400 [animation-delay:-0.15s]" />
-              <span className="size-1.5 animate-bounce rounded-full bg-amber-400" />
+              <span className="size-1.5 animate-bounce rounded-full bg-amber-500 dark:bg-amber-400 [animation-delay:-0.3s]" />
+              <span className="size-1.5 animate-bounce rounded-full bg-amber-500 dark:bg-amber-400 [animation-delay:-0.15s]" />
+              <span className="size-1.5 animate-bounce rounded-full bg-amber-500 dark:bg-amber-400" />
             </span>
             <span className="font-medium text-xs">Agent is working on canvas & doc...</span>
           </div>
         )}
 
         {error && (
-          <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs text-red-200 space-y-2">
+          <div className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-xs text-red-700 dark:text-red-200 space-y-2">
             <p>
               {error.message?.includes(PROMPT_LIMIT_ERROR) ? (
                 <>
@@ -256,7 +256,7 @@ export function AgentChatPanel({
                   <button
                     type="button"
                     onClick={() => openUpgrade(UPGRADE_REASONS.prompts)}
-                    className="font-medium text-amber-400 underline"
+                    className="font-medium text-amber-600 dark:text-amber-400 underline"
                   >
                     Upgrade
                   </button>
@@ -269,7 +269,7 @@ export function AgentChatPanel({
               <Button
                 size="sm"
                 variant="outline"
-                className="h-7 text-xs border-white/20 bg-white/5 hover:bg-white/10"
+                className="h-7 text-xs"
                 onClick={handleRetry}
               >
                 Retry
@@ -281,9 +281,9 @@ export function AgentChatPanel({
       </div>
 
       {/* Floating Prompt Input Bar matching reference video */}
-      <div className="shrink-0 p-3 border-t border-white/6 bg-[#0f1015]">
-        <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-[#16171f] p-1.5 shadow-lg focus-within:border-amber-500/50 focus-within:ring-2 focus-within:ring-amber-500/15 transition-all">
-          <div className="flex size-7 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-400">
+      <div className="shrink-0 p-3 border-t border-border/70 bg-transparent dark:border-white/6">
+        <div className="glass-panel flex items-center gap-2 rounded-2xl p-1.5 focus-within:border-amber-500/50 focus-within:ring-2 focus-within:ring-amber-500/15 transition-all">
+          <div className="flex size-7 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400">
             <Sparkles className="size-3.5" />
           </div>
 
@@ -294,17 +294,17 @@ export function AgentChatPanel({
             placeholder="Ask the agent..."
             rows={1}
             disabled={!isReady}
-            className="max-h-32 flex-1 resize-none bg-transparent px-1 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-500 outline-none disabled:opacity-50"
+            className="max-h-32 flex-1 resize-none bg-transparent px-1 py-1.5 text-xs text-foreground placeholder:text-muted-foreground outline-none disabled:opacity-50"
           />
 
-          <MicButton value={input} onChange={setInput} disabled={!isReady} className="size-7 rounded-xl hover:bg-white/5" />
+          <MicButton value={input} onChange={setInput} disabled={!isReady} className="size-7 rounded-xl hover:bg-muted dark:hover:bg-white/5" />
 
           {isBusy ? (
             <button
               type="button"
               onClick={stop}
               title="Stop agent"
-              className="flex size-7 shrink-0 items-center justify-center rounded-xl bg-white/10 text-zinc-300 hover:bg-white/15 transition-all cursor-pointer"
+              className="flex size-7 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground hover:bg-muted/80 dark:bg-white/10 dark:text-zinc-300 dark:hover:bg-white/15 transition-all cursor-pointer"
             >
               <Square className="size-3" />
             </button>

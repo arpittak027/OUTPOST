@@ -7,7 +7,7 @@ export function HeroVideo() {
   const [play, setPlay] = useState(false);
 
   return (
-    <div className="aspect-16/9.25 overflow-hidden rounded-2xl border border-white/12 bg-[#101117] shadow-2xl shadow-black/80 ring-1 ring-white/10">
+    <div className="glass-panel aspect-16/9.25 overflow-hidden rounded-2xl">
       {play ? (
         <video
           autoPlay
@@ -36,7 +36,7 @@ export function HeroVideo() {
             className="object-cover transition-transform duration-500 group-hover:scale-105"
           />
           <div className="absolute inset-0 bg-black/20 transition-colors group-hover:bg-black/40" />
-          <span className="relative z-10 flex items-center gap-2.5 rounded-full bg-black/75 px-6 py-3 text-sm font-semibold text-white ring-1 ring-white/20 backdrop-blur-md transition-all group-hover:scale-105 group-hover:bg-black/90 group-hover:ring-amber-500/50 shadow-2xl">
+          <span className="relative z-10 flex items-center gap-2.5 rounded-full border border-white/25 bg-black/55 px-6 py-3 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_18px_38px_-10px_rgba(0,0,0,0.75)] backdrop-blur-xl transition-all group-hover:scale-105 group-hover:bg-black/75 group-hover:border-amber-400/50">
             <svg
               className="size-4 fill-amber-400 text-amber-400"
               viewBox="0 0 24 24"

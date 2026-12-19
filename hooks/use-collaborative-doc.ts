@@ -23,9 +23,14 @@ export function useCollaborativeDoc(workspaceId: string, initialState: string | 
         // Ignore corrupt stored state and fall back to JSON content
       }
     }
-    const provider = new SupabaseYjsProvider(doc, workspaceId, () => {
-      if (active) setCollab({ doc, provider });
-    });
+    const provider = new SupabaseYjsProvider(
+      doc,
+      workspaceId,
+      () => {
+        if (active) setCollab({ doc, provider });
+      },
+      Boolean(savedState)
+    );
 
     return () => {
       active = false;

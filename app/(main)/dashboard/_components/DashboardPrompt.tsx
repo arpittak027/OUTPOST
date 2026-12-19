@@ -52,9 +52,9 @@ export function DashboardPrompt() {
       <h2 className="text-3xl font-semibold tracking-tight md:text-4xl">What are we planning today?</h2>
       <p className="mt-2 text-muted-foreground">Describe it, and the agent drafts the doc and the canvas for you.</p>
 
-      <div className="mx-auto mt-7 max-w-3xl rounded-2xl border border-white/12 bg-[#14151c]/90 p-2 text-left shadow-2xl shadow-black/60 backdrop-blur-xl transition-all focus-within:border-amber-500/50 focus-within:ring-4 focus-within:ring-amber-500/10">
+      <div className="glass-panel mx-auto mt-7 max-w-3xl rounded-2xl p-2 text-left transition-all focus-within:border-amber-500/50 focus-within:ring-4 focus-within:ring-amber-500/12">
         <div className="flex items-start gap-2.5 p-1.5">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-400 mt-0.5">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-amber-500/20 bg-amber-500/15 text-amber-600 dark:bg-amber-500/12 dark:text-amber-400 mt-0.5 backdrop-blur-sm">
             <span className="text-base font-bold">✦</span>
           </div>
           <div className="flex-1 min-w-0">
@@ -66,12 +66,12 @@ export function DashboardPrompt() {
               rows={2}
               disabled={busy}
               autoFocus
-              className="field-sizing-content max-h-60 min-h-12 w-full resize-none bg-transparent px-1 pt-1 text-sm md:text-base leading-6 text-zinc-100 outline-none placeholder:text-zinc-500"
+              className="field-sizing-content max-h-60 min-h-12 w-full resize-none bg-transparent px-1 pt-1 text-sm md:text-base leading-6 text-foreground outline-none placeholder:text-muted-foreground"
             />
-            <div className="mt-1 flex items-center justify-between gap-2 pt-1 border-t border-white/5">
-              <span className="text-[11px] text-zinc-500">Shift + Enter for a new line</span>
+            <div className="mt-1 flex items-center justify-between gap-2 pt-1 border-t border-border/60 dark:border-white/8">
+              <span className="text-[11px] text-muted-foreground">Shift + Enter for a new line</span>
               <div className="flex items-center gap-2">
-                <MicButton value={prompt} onChange={setPrompt} disabled={busy} className="size-8 rounded-xl hover:bg-white/5 text-zinc-400" />
+                <MicButton value={prompt} onChange={setPrompt} disabled={busy} className="size-8 rounded-xl hover:bg-muted text-muted-foreground" />
                 <button
                   type="button"
                   onClick={handleSubmit}
@@ -94,7 +94,7 @@ export function DashboardPrompt() {
             type="button"
             onClick={() => setPrompt(example)}
             disabled={busy}
-            className="rounded-full border border-white/8 bg-[#161720] px-3.5 py-1.5 text-xs text-zinc-400 transition-all hover:border-amber-500/40 hover:text-zinc-100 hover:bg-[#1a1c27] hover:scale-[1.02] cursor-pointer shadow-sm"
+            className="glass-surface rounded-full px-3.5 py-1.5 text-xs text-muted-foreground transition-all hover:border-amber-500/45 hover:text-foreground hover:scale-[1.02] cursor-pointer"
           >
             {example}
           </button>

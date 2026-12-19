@@ -9,8 +9,8 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { fromBase64, toBase64 } from "@/lib/base64";
 
-const PEER_SYNC_WAIT_MS = 500;
-const CONNECTION_FALLBACK_MS = 1500;
+const PEER_SYNC_WAIT_MS = 200;
+const CONNECTION_FALLBACK_MS = 800;
 
 // Syncs a Yjs document between everyone viewing the same doc, over a Supabase Realtime channel.
 // Three broadcast events: "update" (doc changes), "awareness" (cursors/names) and "sync-request"
@@ -31,7 +31,8 @@ export class SupabaseYjsProvider {
   constructor(
     private doc: Y.Doc,
     roomId: string,
-    private onReady: () => void
+    private onReady: () => void,
+    hasSavedState = false
   ) {
     this.awareness = new Awareness(doc);
 
@@ -40,8 +41,13 @@ export class SupabaseYjsProvider {
       return;
     }
 
-    // Ensure the editor opens with persisted Postgres state even if Realtime hangs/is paused.
-    const fallbackTimeout = setTimeout(this.markReady, CONNECTION_FALLBACK_MS);
+    // Open immediately when persisted state is already hydrated; otherwise wait briefly for peers.
+    const fallbackTimeout = hasSavedState
+      ? undefined
+      : setTimeout(this.markReady, CONNECTION_FALLBACK_MS);
+    if (hasSavedState) {
+      this.readyTimeout = setTimeout(this.markReady, 0);
+    }
 
     this.channel = supabase.channel(`doc:${roomId}`, { config: { broadcast: { self: false } } });
 
@@ -68,7 +74,7 @@ export class SupabaseYjsProvider {
         this.sendFullState();
       })
       .subscribe((status) => {
-        clearTimeout(fallbackTimeout);
+        if (fallbackTimeout) clearTimeout(fallbackTimeout);
         if (status !== "SUBSCRIBED") {
           this.subscribed = false;
           this.markReady();

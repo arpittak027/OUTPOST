@@ -56,7 +56,7 @@ export function EditableWorkspaceName({
           }
         }}
         autoFocus
-        className="rounded px-2 py-0.5 text-sm font-semibold text-white bg-white/[0.06] border border-amber-500/50 outline-none focus:ring-1 focus:ring-amber-500/30 transition-all shadow-sm"
+        className="rounded px-2 py-0.5 text-sm font-semibold text-foreground bg-foreground/[0.05] dark:bg-white/[0.06] border border-amber-500/50 outline-none focus:ring-1 focus:ring-amber-500/30 transition-all shadow-sm"
       />
     );
   }
@@ -66,7 +66,7 @@ export function EditableWorkspaceName({
       type="button"
       onClick={() => setEditing(true)}
       title="Click to rename workspace"
-      className="rounded px-2 py-0.5 text-sm font-semibold text-zinc-100 hover:text-white hover:bg-white/[0.06] transition-colors border border-transparent hover:border-white/10 cursor-pointer"
+      className="rounded px-2 py-0.5 text-sm font-semibold text-foreground hover:bg-foreground/[0.05] dark:hover:bg-white/[0.06] transition-colors border border-transparent hover:border-border dark:hover:border-white/10 cursor-pointer"
     >
       {name}
     </button>

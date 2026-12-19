@@ -15,8 +15,8 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <html lang="en" className="dark">
-      <body className="flex min-h-dvh items-center justify-center bg-[#0c0d12] p-6 text-zinc-100 antialiased">
+    <html lang="en">
+      <body className="flex min-h-dvh items-center justify-center bg-zinc-950 p-6 text-zinc-100 antialiased">
         <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#121319] p-7 text-center shadow-2xl">
           <h1 className="text-xl font-semibold">This page couldn&apos;t load</h1>
           <p className="mt-2 text-sm text-zinc-400">

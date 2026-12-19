@@ -15,7 +15,8 @@ import { useWorkspaceEditors } from "@/components/WorkspaceEditorsContext";
 import type { SupabaseYjsProvider } from "@/lib/supabase-yjs-provider";
 import { toBase64 } from "@/lib/base64";
 import { colorForUser } from "@/lib/utils";
-import { outpostDarkTheme } from "@/lib/blocknote-theme";
+import { outpostDarkTheme, outpostLightTheme } from "@/lib/blocknote-theme";
+import { useResolvedTheme } from "@/components/ThemeProvider";
 
 const SAVE_DEBOUNCE_MS = 1000;
 
@@ -32,10 +33,10 @@ export function DocEditor({ workspaceId, initialContent, initialState, latestSta
 
   if (!collab || !user) {
     return (
-      <div className="h-full flex flex-col justify-start items-start p-8 space-y-4 bg-[#0c0d12]">
-        <div className="h-6 w-44 rounded bg-white/[0.05] animate-pulse" />
-        <div className="h-4 w-72 rounded bg-white/[0.03] animate-pulse" />
-        <div className="h-4 w-60 rounded bg-white/[0.03] animate-pulse" />
+      <div className="h-full flex flex-col justify-start items-start p-8 space-y-4 bg-[#fcfcfb] dark:bg-[#0c0d12]">
+        <div className="h-6 w-44 rounded bg-black/[0.06] dark:bg-white/[0.05] animate-pulse" />
+        <div className="h-4 w-72 rounded bg-black/[0.04] dark:bg-white/[0.03] animate-pulse" />
+        <div className="h-4 w-60 rounded bg-black/[0.04] dark:bg-white/[0.03] animate-pulse" />
       </div>
     );
   }
@@ -66,6 +67,7 @@ function CollaborativeEditor({
   provider: SupabaseYjsProvider;
   user: { name: string; color: string };
 }) {
+  const resolvedTheme = useResolvedTheme();
   const fragment = doc.getXmlFragment("document-store");
   const editor = useCreateBlockNote({
     extensions: [CollaborationExtension({ fragment, user, provider })],
@@ -135,8 +137,11 @@ function CollaborativeEditor({
   }, [doc, editor, provider, workspaceId, latestStateRef]);
 
   return (
-    <div className="h-full overflow-y-auto bg-[#0c0d12] px-2 py-6 custom-scrollbar">
-      <BlockNoteView editor={editor} theme={outpostDarkTheme} />
+    <div className="h-full overflow-y-auto bg-[#fcfcfb] dark:bg-[#0c0d12] px-2 py-6 custom-scrollbar">
+      <BlockNoteView
+        editor={editor}
+        theme={resolvedTheme === "light" ? outpostLightTheme : outpostDarkTheme}
+      />
     </div>
   );
 }

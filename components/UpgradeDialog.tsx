@@ -8,7 +8,7 @@ const PricingPlans = dynamic(
   () => import("@/components/PricingPlans").then((m) => m.PricingPlans),
   {
     loading: () => (
-      <div className="mx-auto h-96 max-w-5xl animate-pulse rounded-2xl border border-white/8 bg-white/3" />
+      <div className="mx-auto h-96 max-w-5xl animate-pulse rounded-2xl border border-border bg-muted/50 dark:border-white/8 dark:bg-white/3" />
     ),
   }
 );

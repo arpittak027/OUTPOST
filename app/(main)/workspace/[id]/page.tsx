@@ -1,9 +1,10 @@
 import { notFound } from "next/navigation";
+import { auth } from "@clerk/nextjs/server";
 import type { Block } from "@blocknote/core";
 import type { TLEditorSnapshot } from "tldraw";
 import { describeServerError } from "@/lib/db-error";
 import { prisma } from "@/lib/prisma";
-import { canAccessWorkspace } from "@/lib/workspace-access";
+import { hasWorkspaceAccess } from "@/lib/workspace-access";
 import { getEntitlements, workspaceOwnerId, workspaceOwnerSelect } from "@/lib/billing";
 import { RouteErrorState } from "@/components/RouteErrorState";
 import { WorkspaceView, type ViewMode } from "./_components/WorkspaceView";
@@ -16,17 +17,16 @@ export default async function WorkspacePage({
   params,
   searchParams,
 }: PageProps<"/workspace/[id]">) {
-  const { id } = await params;
-  const { view: viewParam, prompt } = await searchParams;
+  const [{ id }, { view: viewParam, prompt }] = await Promise.all([params, searchParams]);
   const view = parseViewMode(viewParam);
 
   let hasAccess = false;
   let workspace;
   let entitlements;
   try {
-    hasAccess = await canAccessWorkspace(id);
-    if (hasAccess) {
-      workspace = await prisma.workspace.findUnique({
+    const [{ userId, orgId }, fetchedWorkspace] = await Promise.all([
+      auth(),
+      prisma.workspace.findUnique({
         where: { id },
         select: {
           name: true,
@@ -35,8 +35,13 @@ export default async function WorkspacePage({
           doc: { select: { content: true, yjsState: true } },
           canvas: { select: { content: true } },
         },
-      });
-      if (workspace) {
+      }),
+    ]);
+
+    workspace = fetchedWorkspace;
+    if (workspace) {
+      hasAccess = await hasWorkspaceAccess(workspace, userId, orgId);
+      if (hasAccess) {
         entitlements = await getEntitlements(workspaceOwnerId(workspace));
       }
     }

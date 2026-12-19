@@ -154,25 +154,25 @@ export function ShareDialog({
           Share
         </button>
       </DialogTrigger>
-      <DialogContent className="border border-white/10 bg-[#121319]/95 backdrop-blur-2xl sm:max-w-md shadow-2xl rounded-2xl animate-scale-in">
+      <DialogContent className="glass-panel sm:max-w-md rounded-2xl animate-scale-in">
         <DialogHeader>
-          <DialogTitle className="text-lg font-semibold text-zinc-100">
+          <DialogTitle className="text-lg font-semibold text-foreground">
             Share &ldquo;{workspaceName}&rdquo;
           </DialogTitle>
-          <DialogDescription className="text-xs text-zinc-400">
+          <DialogDescription className="text-xs text-muted-foreground">
             Everyone in your organization can already edit this workspace.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 pt-2">
-          <div className="rounded-xl border border-white/8 bg-[#171821] p-3.5 space-y-3">
+          <div className="glass-surface rounded-xl p-3.5 space-y-3">
             <div className="flex items-center justify-between gap-4">
               <Label htmlFor="share-link" className="flex flex-col items-start gap-1 cursor-pointer">
-                <span className="flex items-center gap-1.5 text-sm font-medium text-zinc-200">
+                <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">
                   Public link
                   {!canShare && <Lock className="size-3 text-muted-foreground" />}
                 </span>
-                <span className="text-xs font-normal text-zinc-400">
+                <span className="text-xs font-normal text-muted-foreground">
                   Read-only doc and canvas, no sign-in required.
                 </span>
               </Label>
@@ -190,7 +190,7 @@ export function ShareDialog({
                 <Input
                   readOnly
                   value={shareUrl}
-                  className="text-xs font-mono h-8 bg-black/30 border-white/10 text-zinc-300 selection:bg-amber-500/25"
+                  className="text-xs font-mono h-8 bg-background/80 border-border text-foreground dark:bg-black/30 dark:border-white/10 dark:text-zinc-300 selection:bg-amber-500/25"
                 />
                 <Button
                   variant="outline"
@@ -199,12 +199,12 @@ export function ShareDialog({
                   aria-label="Copy link"
                   className={`h-8 px-2.5 text-xs transition-all ${
                     copied
-                      ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                      : "border-white/12 bg-white/5 hover:bg-white/10 text-zinc-200"
+                      ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                      : ""
                   }`}
                 >
                   {copied ? (
-                    <span className="font-semibold text-emerald-300">Copied ✓</span>
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-300">Copied ✓</span>
                   ) : (
                     <>
                       <Copy className="size-3.5 mr-1" />
@@ -219,7 +219,7 @@ export function ShareDialog({
                   disabled={loading ?? false}
                   aria-label="Reset link"
                   title="Reset link (the old link stops working)"
-                  className="size-8 shrink-0 border-white/12 bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-zinc-200"
+                  className="size-8 shrink-0 text-muted-foreground hover:text-foreground"
                 >
                   <RotateCcw className="size-3.5" />
                 </Button>
@@ -227,14 +227,14 @@ export function ShareDialog({
             )}
           </div>
 
-          <div className="rounded-xl border border-white/8 bg-[#171821] p-3.5 space-y-3">
+          <div className="glass-surface rounded-xl p-3.5 space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <Label className="flex items-center gap-1.5 text-sm font-medium text-zinc-200">
+                <Label className="flex items-center gap-1.5 text-sm font-medium text-foreground">
                   Export doc & canvas
                   {!canExportPdf && <Lock className="size-3 text-muted-foreground" />}
                 </Label>
-                <p className="text-xs text-zinc-400 mt-0.5">
+                <p className="text-xs text-muted-foreground mt-0.5">
                   Download high-resolution PDFs for your team.
                 </p>
               </div>
@@ -243,7 +243,7 @@ export function ShareDialog({
             <div className="grid grid-cols-2 gap-2 pt-1">
               <Button
                 variant="outline"
-                className="h-9 gap-2 border-white/10 bg-white/5 hover:bg-amber-500 hover:text-black hover:border-amber-500 transition-all font-medium text-xs text-zinc-200"
+                className="h-9 gap-2 hover:bg-amber-500 hover:text-black hover:border-amber-500 transition-all font-medium text-xs"
                 onClick={canExportPdf ? exportDoc : () => showUpgrade("pdfExport")}
                 disabled={canExportPdf && (!docEditor || exporting !== null)}
               >
@@ -252,7 +252,7 @@ export function ShareDialog({
               </Button>
               <Button
                 variant="outline"
-                className="h-9 gap-2 border-white/10 bg-white/5 hover:bg-amber-500 hover:text-black hover:border-amber-500 transition-all font-medium text-xs text-zinc-200"
+                className="h-9 gap-2 hover:bg-amber-500 hover:text-black hover:border-amber-500 transition-all font-medium text-xs"
                 onClick={canExportPdf ? exportCanvas : () => showUpgrade("pdfExport")}
                 disabled={canExportPdf && (!canvasEditor || exporting !== null)}
               >
@@ -261,7 +261,7 @@ export function ShareDialog({
               </Button>
             </div>
             {canExportPdf && (!docEditor || !canvasEditor) && (
-              <p className="text-[11px] text-zinc-500">
+              <p className="text-[11px] text-muted-foreground">
                 Switch to Both view to export {!docEditor ? "the doc" : "the canvas"}.
               </p>
             )}

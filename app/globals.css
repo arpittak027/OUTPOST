@@ -49,8 +49,52 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Outpost is dark-mode only, so :root and .dark share one palette — no light variant to maintain. */
-:root,
+/* Light theme tokens in :root; .dark overrides with Outpost's signature dark palette. */
+:root {
+  --background: oklch(0.985 0.002 90);
+  --foreground: oklch(0.16 0.006 285);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.16 0.006 285);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.16 0.006 285);
+  --primary: oklch(0.72 0.17 55);
+  --primary-foreground: oklch(0.14 0.02 55);
+  --secondary: oklch(0.95 0.004 285);
+  --secondary-foreground: oklch(0.18 0.006 285);
+  --muted: oklch(0.94 0.004 285);
+  --muted-foreground: oklch(0.45 0.01 285);
+  --accent: oklch(0.94 0.03 65);
+  --accent-foreground: oklch(0.24 0.03 55);
+  --destructive: oklch(0.58 0.22 25);
+  --border: oklch(0 0 0 / 10%);
+  --input: oklch(0 0 0 / 12%);
+  --ring: oklch(0.72 0.17 55 / 45%);
+  --chart-1: oklch(0.72 0.17 55);
+  --chart-2: oklch(0.6 0.14 40);
+  --chart-3: oklch(0.5 0.02 285);
+  --chart-4: oklch(0.65 0.01 285);
+  --chart-5: oklch(0.75 0.01 285);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.97 0.003 90);
+  --sidebar-foreground: oklch(0.16 0.006 285);
+  --sidebar-primary: oklch(0.72 0.17 55);
+  --sidebar-primary-foreground: oklch(0.14 0.02 55);
+  --sidebar-accent: oklch(0.94 0.004 285);
+  --sidebar-accent-foreground: oklch(0.16 0.006 285);
+  --sidebar-border: oklch(0 0 0 / 10%);
+  --sidebar-ring: oklch(0.72 0.17 55 / 45%);
+  --glass-panel-bg: rgba(255, 255, 255, 0.72);
+  --glass-panel-border: rgba(15, 23, 42, 0.1);
+  --glass-panel-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 20px 44px -12px rgba(15, 23, 42, 0.16);
+  --glass-surface-bg: rgba(255, 255, 255, 0.6);
+  --glass-surface-border: rgba(15, 23, 42, 0.09);
+  --glass-surface-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 12px 30px -10px rgba(15, 23, 42, 0.1);
+  --glass-header-bg: rgba(252, 252, 251, 0.68);
+  --glass-header-border: rgba(15, 23, 42, 0.08);
+  --glass-header-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.5);
+  --glass-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 12px 28px -6px rgba(15, 23, 42, 0.14), 0 0 16px -3px rgba(245, 158, 11, 0.16);
+}
+
 .dark {
   --background: oklch(0.115 0.003 285);
   --foreground: oklch(0.97 0.002 285);
@@ -85,6 +129,16 @@
   --sidebar-accent-foreground: oklch(0.97 0.002 285);
   --sidebar-border: oklch(1 0 0 / 8%);
   --sidebar-ring: oklch(0.74 0.16 55 / 45%);
+  --glass-panel-bg: rgba(18, 20, 27, 0.72);
+  --glass-panel-border: rgba(255, 255, 255, 0.11);
+  --glass-panel-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 22px 48px -12px rgba(0, 0, 0, 0.72);
+  --glass-surface-bg: rgba(21, 23, 31, 0.62);
+  --glass-surface-border: rgba(255, 255, 255, 0.09);
+  --glass-surface-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 14px 34px -10px rgba(0, 0, 0, 0.55);
+  --glass-header-bg: rgba(14, 15, 20, 0.68);
+  --glass-header-border: rgba(255, 255, 255, 0.08);
+  --glass-header-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --glass-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 14px 30px -6px rgba(0, 0, 0, 0.6), 0 0 16px -3px rgba(245, 158, 11, 0.18);
 }
 
 @layer base {
@@ -93,7 +147,25 @@
   }
 
   body {
-    @apply bg-background text-foreground relative selection:bg-primary/25 selection:text-white;
+    @apply bg-background text-foreground relative selection:bg-primary/25 selection:text-foreground;
+  }
+
+  /* Isolated fixed gradient layer so scrolling stays on the GPU compositor without full-page repaints. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    pointer-events: none;
+    background-image:
+      radial-gradient(ellipse 80% 45% at 50% -10%, oklch(0.74 0.16 55 / 0.14), transparent 70%),
+      radial-gradient(ellipse 55% 40% at 85% 15%, oklch(0.68 0.1 240 / 0.08), transparent 70%);
+  }
+
+  .dark body::before {
+    background-image:
+      radial-gradient(ellipse 80% 45% at 50% -10%, oklch(0.74 0.16 55 / 0.12), transparent 70%),
+      radial-gradient(ellipse 55% 40% at 85% 15%, oklch(0.55 0.09 260 / 0.12), transparent 70%);
   }
 
   html {
@@ -180,19 +252,42 @@
   box-shadow: 0 0 15px -3px rgba(245, 158, 11, 0.25), 0 0 6px -2px rgba(245, 158, 11, 0.15);
 }
 
-@utility glass-panel {
-  background: rgba(20, 21, 28, 0.85);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
+@layer components {
+  .glass-panel {
+    background: var(--glass-panel-bg);
+    backdrop-filter: blur(16px) saturate(155%);
+    -webkit-backdrop-filter: blur(16px) saturate(155%);
+    border-width: 1px;
+    border-color: var(--glass-panel-border);
+    box-shadow: var(--glass-panel-shadow);
+  }
 
-@utility card-interactive {
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  &:hover {
+  .glass-surface {
+    background: var(--glass-surface-bg);
+    backdrop-filter: blur(10px) saturate(140%);
+    -webkit-backdrop-filter: blur(10px) saturate(140%);
+    border-width: 1px;
+    border-color: var(--glass-surface-border);
+    box-shadow: var(--glass-surface-shadow);
+  }
+
+  .glass-header {
+    background: var(--glass-header-bg);
+    backdrop-filter: blur(14px) saturate(155%);
+    -webkit-backdrop-filter: blur(14px) saturate(155%);
+    border-bottom-width: 1px;
+    border-bottom-color: var(--glass-header-border);
+    box-shadow: var(--glass-header-shadow);
+  }
+
+  .card-interactive {
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .card-interactive:hover {
     transform: translateY(-2px);
-    border-color: rgba(245, 158, 11, 0.35);
-    box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.5), 0 0 12px -2px rgba(245, 158, 11, 0.12);
+    border-color: rgba(245, 158, 11, 0.42);
+    box-shadow: var(--glass-hover-shadow);
   }
 }
 
@@ -206,7 +301,7 @@
   }
 }
 
-/* Custom sleek scrollbars for dark mode */
+/* Custom sleek scrollbars for light and dark mode */
 .custom-scrollbar::-webkit-scrollbar,
 *::-webkit-scrollbar {
   width: 6px;
@@ -220,58 +315,125 @@
 
 .custom-scrollbar::-webkit-scrollbar-thumb,
 *::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(15, 23, 42, 0.16);
   border-radius: 9999px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover,
 *::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(15, 23, 42, 0.28);
 }
 
 * {
   scrollbar-width: thin;
+  scrollbar-color: rgba(15, 23, 42, 0.16) transparent;
+}
+
+.dark .custom-scrollbar::-webkit-scrollbar-thumb,
+.dark *::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.dark .custom-scrollbar::-webkit-scrollbar-thumb:hover,
+.dark *::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.dark * {
   scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
 }
 
-/* Tldraw Dark Glassmorphism Dock matching hero reference video */
+/* Tldraw & BlockNote Glassmorphism Docks matching Outpost theme */
 .tlui-main-toolbar--horizontal {
-  background: rgba(18, 19, 25, 0.88) !important;
-  backdrop-filter: blur(20px) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  background: rgba(255, 255, 255, 0.72) !important;
+  backdrop-filter: blur(22px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(165%) !important;
+  border: 1px solid rgba(15, 23, 42, 0.1) !important;
   border-radius: 14px !important;
-  box-shadow: 0 16px 36px -8px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.04) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 14px 34px -8px rgba(15, 23, 42, 0.18) !important;
   padding: 4px 6px !important;
   gap: 3px !important;
+}
+
+.dark .tlui-main-toolbar--horizontal {
+  background: rgba(18, 20, 27, 0.72) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 18px 40px -8px rgba(0, 0, 0, 0.72) !important;
+}
+
+.tlui-style-panel__wrapper,
+.tlui-menu__content {
+  backdrop-filter: blur(20px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
+}
+
+.tl-theme__light .tlui-style-panel__wrapper,
+.tl-theme__light .tlui-menu__content {
+  background: rgba(255, 255, 255, 0.76) !important;
+  border: 1px solid rgba(15, 23, 42, 0.1) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 12px 30px -8px rgba(15, 23, 42, 0.15) !important;
+}
+
+.tl-theme__dark .tlui-style-panel__wrapper,
+.tl-theme__dark .tlui-menu__content {
+  background: rgba(18, 20, 27, 0.76) !important;
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 16px 36px -8px rgba(0, 0, 0, 0.68) !important;
+}
+
+.bn-container .bn-toolbar,
+.bn-container .bn-suggestion-menu,
+.bn-container .bn-menu-dropdown {
+  backdrop-filter: blur(20px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
 }
 
 .tlui-main-toolbar--horizontal .tlui-button {
   border-radius: 9px !important;
   transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  color: oklch(0.42 0.01 285) !important;
+}
+
+.dark .tlui-main-toolbar--horizontal .tlui-button {
   color: oklch(0.7 0.01 285) !important;
 }
 
 .tlui-main-toolbar--horizontal .tlui-button:hover {
+  background: rgba(15, 23, 42, 0.06) !important;
+  color: #09090b !important;
+  transform: translateY(-1px);
+}
+
+.dark .tlui-main-toolbar--horizontal .tlui-button:hover {
   background: rgba(255, 255, 255, 0.08) !important;
   color: #fff !important;
-  transform: translateY(-1px);
 }
 
 .tlui-main-toolbar--horizontal .tlui-button[data-state='selected'],
 .tlui-main-toolbar--horizontal .tlui-button[aria-pressed='true'] {
   background: rgba(245, 158, 11, 0.18) !important;
-  color: #f59e0b !important;
+  color: #d97706 !important;
   box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.35) !important;
 }
 
+.dark .tlui-main-toolbar--horizontal .tlui-button[data-state='selected'],
+.dark .tlui-main-toolbar--horizontal .tlui-button[aria-pressed='true'] {
+  color: #f59e0b !important;
+}
+
 .tlui-navigation-panel {
-  background: rgba(18, 19, 25, 0.88) !important;
-  backdrop-filter: blur(20px) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  background: rgba(255, 255, 255, 0.72) !important;
+  backdrop-filter: blur(20px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
+  border: 1px solid rgba(15, 23, 42, 0.1) !important;
   border-radius: 10px !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 10px 26px rgba(15, 23, 42, 0.14) !important;
+}
+
+.dark .tlui-navigation-panel {
+  background: rgba(18, 20, 27, 0.72) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 28px rgba(0, 0, 0, 0.58) !important;
 }
 
 .tlui-navigation-panel .tlui-button {
@@ -280,14 +442,19 @@
 }
 
 .tlui-navigation-panel .tlui-button:hover {
+  background: rgba(15, 23, 42, 0.06) !important;
+  color: #09090b !important;
+}
+
+.dark .tlui-navigation-panel .tlui-button:hover {
   background: rgba(255, 255, 255, 0.08) !important;
   color: #fff !important;
 }
 
 /* Topographic contours (public/textures/topo.svg): Outpost's background identity, a nod to
    mapping unknown territory. Opt-in per section, never over the doc or canvas editors.
-   The SVG is used as a mask over a color gradient, so lines glow amber at the center and cool to grey
-   at the edges; a second mask layer fades the whole map out softly. */
+   The SVG is used as a mask over a color gradient, so lines glow amber at the center and fade outward;
+   a second mask layer fades the whole map out softly. */
 @utility topo-bg {
   position: relative;
   isolation: isolate;
@@ -299,9 +466,9 @@
     z-index: -1;
     pointer-events: none;
     background: radial-gradient(ellipse 40% 50% at 50% 42%,
-        oklch(0.78 0.16 60),
-        oklch(0.74 0.16 55 / 0.55) 45%,
-        oklch(1 0 0 / 0.45) 75%);
+        oklch(0.72 0.17 55 / 0.85),
+        oklch(0.7 0.15 55 / 0.45) 45%,
+        oklch(0.2 0.01 285 / 0.28) 75%);
     mask-image:
       url("/textures/topo.svg"),
       radial-gradient(ellipse 75% 70% at 50% 45%, black 30%, transparent 85%);
@@ -309,8 +476,16 @@
     mask-position: center;
     mask-repeat: no-repeat;
     mask-composite: intersect;
-    opacity: 0.55;
+    opacity: 0.42;
   }
+}
+
+.dark .topo-bg::before {
+  background: radial-gradient(ellipse 40% 50% at 50% 42%,
+      oklch(0.78 0.16 60),
+      oklch(0.74 0.16 55 / 0.55) 45%,
+      oklch(1 0 0 / 0.45) 75%);
+  opacity: 0.55;
 }
 
 /* Registration marks: small amber corner ticks just outside an element, like the crop marks on a

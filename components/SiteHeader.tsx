@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { ClerkLoaded, ClerkLoading, Show, SignInButton, SignUpButton, UserButton, OrganizationSwitcher, useAuth } from "@clerk/nextjs";
 import { Button } from "@/components/ui/button";
 import { PlanButton } from "@/components/PlanButton";
+import { ThemeToggle } from "@/components/ThemeProvider";
 
 // Shared across every route (root layout). The landing page gets its section links and a way into
 // the app; inside the app, the logo leads home to the dashboard and the plan button takes its place.
@@ -15,22 +16,23 @@ export function SiteHeader() {
   const isLandingPage = pathname === "/";
 
   return (
-    <header className="fixed inset-x-0 top-0 z-20 flex h-16 items-center justify-between border-b border-white/6 bg-[#0c0d12]/80 px-6 backdrop-blur-xl md:px-10 transition-all">
+    <header className="glass-header fixed inset-x-0 top-0 z-20 flex h-16 items-center justify-between px-6 md:px-10 transition-all">
       <Link href={isSignedIn && !isLandingPage ? "/dashboard" : "/"} className="flex items-center transition-transform hover:scale-[1.02]">
-        <Image src="/brand/logo-navbar-dark.png" alt="Outpost" width={314} height={160} className="h-8 w-auto" priority />
+        <Image src="/brand/logo-navbar-dark.png" alt="Outpost" width={314} height={160} className="h-8 w-auto invert dark:invert-0" priority />
       </Link>
       {isLandingPage && (
-        <nav className="hidden items-center gap-8 text-xs md:text-sm font-medium text-zinc-400 md:flex">
-          <Link href="#product" className="transition-colors hover:text-white">Product</Link>
-          <Link href="#how-it-works" className="transition-colors hover:text-white">How it works</Link>
-          <Link href="#pricing" className="transition-colors hover:text-white">Pricing</Link>
+        <nav className="glass-surface hidden items-center gap-7 rounded-full px-5 py-1.5 text-xs md:text-sm font-medium text-muted-foreground md:flex">
+          <Link href="#product" className="transition-colors hover:text-foreground">Product</Link>
+          <Link href="#how-it-works" className="transition-colors hover:text-foreground">How it works</Link>
+          <Link href="#pricing" className="transition-colors hover:text-foreground">Pricing</Link>
         </nav>
       )}
       <div className="flex items-center gap-3">
+        <ThemeToggle />
         <ClerkLoading>
           <div className="flex items-center gap-2">
-            <div className="h-8 w-16 animate-pulse rounded-lg bg-white/5" />
-            <div className="h-8 w-24 animate-pulse rounded-lg bg-white/10" />
+            <div className="h-8 w-16 animate-pulse rounded-lg bg-foreground/5 dark:bg-white/5" />
+            <div className="h-8 w-24 animate-pulse rounded-lg bg-foreground/10 dark:bg-white/10" />
           </div>
         </ClerkLoading>
         <ClerkLoaded>
@@ -38,7 +40,7 @@ export function SiteHeader() {
           {/* Modal mode opens Clerk's form over the page; /sign-in and /sign-up stay for redirects. */}
           <Show when="signed-out">
             <SignInButton mode="modal">
-              <Button variant="ghost" size="sm" className="text-xs text-zinc-300 hover:text-white hover:bg-white/5">
+              <Button variant="ghost" size="sm" className="text-xs text-muted-foreground hover:text-foreground">
                 Sign in
               </Button>
             </SignInButton>
