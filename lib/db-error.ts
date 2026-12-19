@@ -1,4 +1,20 @@
 /**
+ * Resolves the Postgres connection string across standard and Vercel Supabase integration env names.
+ */
+export function getDatabaseConnectionString(): string | undefined {
+  const candidates = [
+    process.env.DATABASE_URL,
+    process.env.POSTGRES_PRISMA_URL,
+    process.env.POSTGRES_URL,
+  ];
+  for (const candidate of candidates) {
+    const trimmed = candidate?.trim();
+    if (trimmed) return trimmed;
+  }
+  return undefined;
+}
+
+/**
  * Maps server-side database or auth errors to safe, actionable diagnostics
  * without leaking credentials or raw connection strings to the client.
  */
@@ -10,7 +26,7 @@ export function describeServerError(error: unknown): string {
       : "";
   const lower = raw.toLowerCase();
 
-  if (!process.env.DATABASE_URL?.trim()) {
+  if (!getDatabaseConnectionString()) {
     return "DATABASE_URL is not configured on the server.";
   }
   if (

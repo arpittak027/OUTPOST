@@ -25,8 +25,14 @@ const bricolage = Bricolage_Grotesque({
   axes: ["opsz"],
 });
 
+const appOrigin = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : process.env.VERCEL_URL
+    ? `https://${process.env.VERCEL_URL}`
+    : process.env.URL || "https://outpost-arpit.vercel.app";
+
 export const metadata: Metadata = {
-  metadataBase: new URL("https://outpost-workspace.vercel.app"),
+  metadataBase: new URL(appOrigin),
   title: "Outpost: Agentic Workspace",
   description:
     "An AI agent that draws and writes alongside you and your team, live.",
