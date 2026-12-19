@@ -67,7 +67,12 @@ export function useWorkspaceAgentChat(workspaceId: string, editors: Editors) {
       openUpgrade(UPGRADE_REASONS.prompts);
     },
     onToolCall: ({ toolCall }) => {
-      const output = runTool(editorsRef.current, idMap.current, toolCall.toolName, toolCall.input);
+      let output: ToolResult;
+      try {
+        output = runTool(editorsRef.current, idMap.current, toolCall.toolName, toolCall.input);
+      } catch (err) {
+        output = fail(err instanceof Error ? err.message : "Tool failed");
+      }
       // Not awaited: the SDK checks for the automatic resubmit right after this callback returns.
       chat.addToolOutput({
         tool: toolCall.toolName as keyof typeof agentToolDefs,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useUser } from "@clerk/nextjs";
 import {
   Tldraw,
@@ -31,8 +31,10 @@ import { useWorkspaceEditors } from "@/components/WorkspaceEditorsContext";
 import { colorForUser } from "@/lib/utils";
 
 const SAVE_DEBOUNCE_MS = 1000;
+const SYNC_CONNECT_TIMEOUT_MS = 4000;
 const shapeUtils = [EntityTableShapeUtil];
-const SYNC_URL = process.env.NEXT_PUBLIC_TLDRAW_SYNC_URL;
+const rawSyncUrl = process.env.NEXT_PUBLIC_TLDRAW_SYNC_URL?.trim().replace(/\/+$/, "");
+const SYNC_URL = rawSyncUrl || undefined;
 const syncShapeUtils = [...defaultShapeUtils, ...shapeUtils];
 
 const components: TLComponents = {
@@ -51,7 +53,8 @@ const components: TLComponents = {
 function useCanvasListeners(
   workspaceId: string,
   initialSnapshot: TLEditorSnapshot | null,
-  setCanvasEditor: (editor: Editor | null) => void
+  setCanvasEditor: (editor: Editor | null) => void,
+  latestSnapshotRef?: React.MutableRefObject<TLEditorSnapshot | null>
 ) {
   const saveTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -59,23 +62,39 @@ function useCanvasListeners(
     setCanvasEditor(editor);
 
     if (initialSnapshot && editor.getCurrentPageShapeIds().size === 0) {
-      editor.loadSnapshot(initialSnapshot);
+      try {
+        editor.loadSnapshot(initialSnapshot);
+      } catch {
+        // Ignore incompatible or corrupted stored snapshots so the canvas still opens
+      }
     }
 
-    editor.store.listen(
+    const flushSave = () => {
+      try {
+        const plainSnapshot = JSON.parse(
+          JSON.stringify(editor.getSnapshot())
+        ) as TLEditorSnapshot;
+        if (latestSnapshotRef) {
+          latestSnapshotRef.current = plainSnapshot;
+        }
+        void saveCanvasContent(workspaceId, plainSnapshot as unknown as Prisma.InputJsonValue).catch(() => {});
+      } catch {
+        // Ignore serialization errors if editor is already disposing
+      }
+    };
+
+    const unlistenSave = editor.store.listen(
       () => {
         if (saveTimeout.current) clearTimeout(saveTimeout.current);
         saveTimeout.current = setTimeout(() => {
-          const plainSnapshot = JSON.parse(
-            JSON.stringify(editor.getSnapshot())
-          ) as Prisma.InputJsonValue;
-          saveCanvasContent(workspaceId, plainSnapshot);
+          saveTimeout.current = null;
+          flushSave();
         }, SAVE_DEBOUNCE_MS);
       },
       { source: "user", scope: "document" }
     );
 
-    editor.store.listen(
+    const unlistenSnap = editor.store.listen(
       (entry) => {
         for (const record of Object.values(entry.changes.added)) {
           if (record.typeName === "binding" && record.type === "arrow") {
@@ -86,7 +105,24 @@ function useCanvasListeners(
       { source: "user", scope: "all" }
     );
 
-    return () => setCanvasEditor(null);
+    return () => {
+      unlistenSave();
+      unlistenSnap();
+      if (saveTimeout.current) {
+        clearTimeout(saveTimeout.current);
+        saveTimeout.current = null;
+        flushSave();
+      } else if (latestSnapshotRef) {
+        try {
+          latestSnapshotRef.current = JSON.parse(
+            JSON.stringify(editor.getSnapshot())
+          ) as TLEditorSnapshot;
+        } catch {
+          // Ignore serialization errors if editor is already disposing
+        }
+      }
+      setCanvasEditor(null);
+    };
   };
 
   return handleMount;
@@ -101,15 +137,19 @@ function SyncedCanvas({
   currentUser,
   users,
   syncUrl,
+  latestSnapshotRef,
+  onSyncFailed,
 }: {
   workspaceId: string;
   initialSnapshot: TLEditorSnapshot | null;
   currentUser: TldrawUser;
   users: SyncUsers;
   syncUrl: string;
+  latestSnapshotRef?: React.MutableRefObject<TLEditorSnapshot | null>;
+  onSyncFailed: () => void;
 }) {
   const { setCanvasEditor } = useWorkspaceEditors();
-  const handleMount = useCanvasListeners(workspaceId, initialSnapshot, setCanvasEditor);
+  const handleMount = useCanvasListeners(workspaceId, initialSnapshot, setCanvasEditor, latestSnapshotRef);
   const store = useSync({
     uri: `${syncUrl}/connect/outpost-${workspaceId}`,
     assets: inlineBase64AssetStore,
@@ -117,6 +157,17 @@ function SyncedCanvas({
     bindingUtils: defaultBindingUtils,
     users,
   });
+
+  useEffect(() => {
+    if (store.status === "error") {
+      onSyncFailed();
+      return;
+    }
+    if (store.status === "loading") {
+      const timer = setTimeout(onSyncFailed, SYNC_CONNECT_TIMEOUT_MS);
+      return () => clearTimeout(timer);
+    }
+  }, [store.status, onSyncFailed]);
 
   return (
     <Tldraw
@@ -135,13 +186,15 @@ function StandaloneCanvas({
   workspaceId,
   initialSnapshot,
   currentUser,
+  latestSnapshotRef,
 }: {
   workspaceId: string;
   initialSnapshot: TLEditorSnapshot | null;
   currentUser: TldrawUser;
+  latestSnapshotRef?: React.MutableRefObject<TLEditorSnapshot | null>;
 }) {
   const { setCanvasEditor } = useWorkspaceEditors();
-  const handleMount = useCanvasListeners(workspaceId, initialSnapshot, setCanvasEditor);
+  const handleMount = useCanvasListeners(workspaceId, initialSnapshot, setCanvasEditor, latestSnapshotRef);
 
   return (
     <Tldraw
@@ -159,11 +212,15 @@ function StandaloneCanvas({
 export function CanvasEditor({
   workspaceId,
   initialSnapshot,
+  latestSnapshotRef,
 }: {
   workspaceId: string;
   initialSnapshot: TLEditorSnapshot | null;
+  latestSnapshotRef?: React.MutableRefObject<TLEditorSnapshot | null>;
 }) {
   const { user } = useUser();
+  const [syncUnavailable, setSyncUnavailable] = useState(false);
+  const handleSyncFailed = useCallback(() => setSyncUnavailable(true), []);
   const userId = user?.id;
   const userName = user?.fullName ?? user?.username ?? "Anonymous";
   const userImageUrl = user?.imageUrl ?? "";
@@ -196,20 +253,23 @@ export function CanvasEditor({
   }, [userId, userName]);
 
   return (
-    <div className="isolate h-full relative [&_.tlui-layout__bottom]:bottom-4!">
-      {SYNC_URL ? (
+    <div className="isolate h-full w-full relative [&_.tlui-layout__bottom]:bottom-4!">
+      {SYNC_URL && !syncUnavailable ? (
         <SyncedCanvas
           workspaceId={workspaceId}
           initialSnapshot={initialSnapshot}
           currentUser={currentUser}
           users={users}
           syncUrl={SYNC_URL}
+          latestSnapshotRef={latestSnapshotRef}
+          onSyncFailed={handleSyncFailed}
         />
       ) : (
         <StandaloneCanvas
           workspaceId={workspaceId}
           initialSnapshot={initialSnapshot}
           currentUser={currentUser}
+          latestSnapshotRef={latestSnapshotRef}
         />
       )}
     </div>

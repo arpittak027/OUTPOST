@@ -23,9 +23,10 @@ type DocEditorProps = {
   workspaceId: string;
   initialContent: Block[] | null;
   initialState: string | null;
+  latestStateRef?: React.MutableRefObject<{ state: string | null; content: Block[] | null }>;
 };
 
-export function DocEditor({ workspaceId, initialContent, initialState }: DocEditorProps) {
+export function DocEditor({ workspaceId, initialContent, initialState, latestStateRef }: DocEditorProps) {
   const { user } = useUser();
   const collab = useCollaborativeDoc(workspaceId, initialState);
 
@@ -45,6 +46,7 @@ export function DocEditor({ workspaceId, initialContent, initialState }: DocEdit
       initialContent={initialContent}
       doc={collab.doc}
       provider={collab.provider}
+      latestStateRef={latestStateRef}
       user={{ name: user.fullName ?? user.username ?? "Anonymous", color: colorForUser(user.id) }}
     />
   );
@@ -57,6 +59,7 @@ function CollaborativeEditor({
   initialContent,
   doc,
   provider,
+  latestStateRef,
   user,
 }: Omit<DocEditorProps, "initialState"> & {
   doc: Y.Doc;
@@ -66,6 +69,7 @@ function CollaborativeEditor({
   const fragment = doc.getXmlFragment("document-store");
   const editor = useCreateBlockNote({
     extensions: [CollaborationExtension({ fragment, user, provider })],
+    disableExtensions: ["history"],
   });
 
   // Publish the live editor so the Share dialog can export it.
@@ -86,12 +90,32 @@ function CollaborativeEditor({
   // the state, and also keeps a readable JSON copy for server-side features.
   useEffect(() => {
     let timeout: ReturnType<typeof setTimeout> | undefined;
+    const capture = () => {
+      try {
+        const state = toBase64(Y.encodeStateAsUpdate(doc));
+        const content = JSON.parse(JSON.stringify(editor.document)) as Block[];
+        if (latestStateRef) {
+          latestStateRef.current = { state, content };
+        }
+        return { state, content };
+      } catch {
+        return null;
+      }
+    };
     const save = () => {
       timeout = undefined;
-      const content = JSON.parse(JSON.stringify(editor.document)) as Prisma.InputJsonValue;
-      saveDocContent(workspaceId, toBase64(Y.encodeStateAsUpdate(doc)), content);
+      const captured = capture();
+      if (!captured) return;
+      void saveDocContent(
+        workspaceId,
+        captured.state,
+        captured.content as unknown as Prisma.InputJsonValue
+      ).catch(() => {});
     };
     const handleUpdate = (_update: Uint8Array, origin: unknown) => {
+      if (latestStateRef) {
+        capture();
+      }
       if (origin === provider) return;
       clearTimeout(timeout);
       timeout = setTimeout(save, SAVE_DEBOUNCE_MS);
@@ -104,9 +128,11 @@ function CollaborativeEditor({
       if (timeout) {
         clearTimeout(timeout);
         save();
+      } else if (latestStateRef) {
+        capture();
       }
     };
-  }, [doc, editor, provider, workspaceId]);
+  }, [doc, editor, provider, workspaceId, latestStateRef]);
 
   return (
     <div className="h-full overflow-y-auto bg-[#0c0d12] px-2 py-6 custom-scrollbar">

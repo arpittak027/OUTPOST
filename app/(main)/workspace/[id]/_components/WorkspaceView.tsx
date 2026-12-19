@@ -55,22 +55,62 @@ function WorkspaceViewInner({
   const [view, setView] = useState<ViewMode>(initialView);
   const [isAgentOpen, setIsAgentOpen] = useState(true);
 
+  const [docContent, setDocContent] = useState<Block[] | null>(initialDocContent);
+  const [docState, setDocState] = useState<string | null>(initialDocState);
+  const [canvasSnapshot, setCanvasSnapshot] = useState<TLEditorSnapshot | null>(initialCanvasSnapshot);
+  const latestDocRef = useRef<{ state: string | null; content: Block[] | null }>({
+    state: initialDocState,
+    content: initialDocContent,
+  });
+  const latestCanvasRef = useRef<TLEditorSnapshot | null>(initialCanvasSnapshot);
+
   const { canvasEditor, docEditor } = useWorkspaceEditors();
   const chat = useWorkspaceAgentChat(workspaceId, { canvasEditor, docEditor });
   const router = useRouter();
   const pathname = usePathname();
   const promptSent = useRef(false);
 
-  // Send initial prompt when both editors are ready
+  const showDoc = view === "doc" || view === "both";
+  const showCanvas = view === "canvas" || view === "both";
+
+  const handleViewChange = (nextView: ViewMode) => {
+    if (nextView === view) return;
+    if (canvasEditor) {
+      try {
+        const snapshot = JSON.parse(JSON.stringify(canvasEditor.getSnapshot())) as TLEditorSnapshot;
+        latestCanvasRef.current = snapshot;
+        setCanvasSnapshot(snapshot);
+      } catch {
+        if (latestCanvasRef.current) setCanvasSnapshot(latestCanvasRef.current);
+      }
+    } else if (latestCanvasRef.current) {
+      setCanvasSnapshot(latestCanvasRef.current);
+    }
+    if (docEditor) {
+      try {
+        const content = JSON.parse(JSON.stringify(docEditor.document)) as Block[];
+        setDocContent(content);
+      } catch {
+        if (latestDocRef.current.content) setDocContent(latestDocRef.current.content);
+      }
+      if (latestDocRef.current.state) {
+        setDocState(latestDocRef.current.state);
+      }
+    } else {
+      if (latestDocRef.current.content) setDocContent(latestDocRef.current.content);
+      if (latestDocRef.current.state) setDocState(latestDocRef.current.state);
+    }
+    setView(nextView);
+  };
+
+  // Send initial prompt once the active surface editors are ready
   useEffect(() => {
-    if (!initialPrompt || promptSent.current || !canvasEditor || !docEditor) return;
+    if (!initialPrompt || promptSent.current) return;
+    if ((showDoc && !docEditor) || (showCanvas && !canvasEditor)) return;
     promptSent.current = true;
     chat.sendMessage({ text: initialPrompt });
     router.replace(pathname, { scroll: false });
-  }, [initialPrompt, canvasEditor, docEditor, chat, router, pathname]);
-
-  const showDoc = view === "doc" || view === "both";
-  const showCanvas = view === "canvas" || view === "both";
+  }, [initialPrompt, showDoc, showCanvas, canvasEditor, docEditor, chat, router, pathname]);
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background">
@@ -110,7 +150,7 @@ function WorkspaceViewInner({
         <div className="flex items-center gap-0.5 rounded-xl border border-white/8 bg-[#14151b] p-0.5 shadow-inner">
           <button
             type="button"
-            onClick={() => setView("doc")}
+            onClick={() => handleViewChange("doc")}
             className={`h-7 px-3 text-xs font-medium rounded-lg transition-all cursor-pointer ${
               view === "doc"
                 ? "bg-[#23252f] text-white shadow-sm border border-white/10"
@@ -121,7 +161,7 @@ function WorkspaceViewInner({
           </button>
           <button
             type="button"
-            onClick={() => setView("both")}
+            onClick={() => handleViewChange("both")}
             className={`h-7 px-3 text-xs font-medium rounded-lg transition-all cursor-pointer ${
               view === "both"
                 ? "bg-[#23252f] text-white shadow-sm border border-white/10"
@@ -132,7 +172,7 @@ function WorkspaceViewInner({
           </button>
           <button
             type="button"
-            onClick={() => setView("canvas")}
+            onClick={() => handleViewChange("canvas")}
             className={`h-7 px-3 text-xs font-medium rounded-lg transition-all cursor-pointer ${
               view === "canvas"
                 ? "bg-[#23252f] text-white shadow-sm border border-white/10"
@@ -203,50 +243,65 @@ function WorkspaceViewInner({
 
       {/* Main Resizable Workspace Area */}
       <ResizablePanelGroup
-        key={`${view}-${isAgentOpen}`}
         orientation="horizontal"
         className="flex-1"
       >
-        {/* Left: Document Editor */}
-        {showDoc && (
-          <ResizablePanel
-            defaultSize={isAgentOpen ? (showCanvas ? "28%" : "72%") : showCanvas ? "35%" : "100%"}
-            minSize="15%"
+        <ResizablePanel id="surfaces" minSize="40%" className="h-full overflow-hidden">
+          <ResizablePanelGroup
+            key={view}
+            orientation="horizontal"
+            className="h-full"
           >
-            <DocEditor
-              key={workspaceId}
-              workspaceId={workspaceId}
-              initialContent={initialDocContent}
-              initialState={initialDocState}
-            />
-          </ResizablePanel>
-        )}
+            {/* Left: Document Editor */}
+            {showDoc && (
+              <ResizablePanel
+                id="doc"
+                defaultSize={showCanvas ? "38%" : "100%"}
+                minSize="20%"
+                className="h-full overflow-hidden"
+              >
+                <DocEditor
+                  key={workspaceId}
+                  workspaceId={workspaceId}
+                  initialContent={docContent}
+                  initialState={docState}
+                  latestStateRef={latestDocRef}
+                />
+              </ResizablePanel>
+            )}
 
-        {/* Handle between Doc and Canvas */}
-        {showDoc && showCanvas && <ResizableHandle withHandle />}
+            {/* Handle between Doc and Canvas */}
+            {showDoc && showCanvas && <ResizableHandle withHandle />}
 
-        {/* Center: Whiteboard Canvas */}
-        {showCanvas && (
-          <ResizablePanel
-            defaultSize={isAgentOpen ? (showDoc ? "47%" : "72%") : showDoc ? "65%" : "100%"}
-            minSize="20%"
-          >
-            <CanvasEditor
-              workspaceId={workspaceId}
-              initialSnapshot={initialCanvasSnapshot}
-            />
-          </ResizablePanel>
-        )}
+            {/* Center: Whiteboard Canvas */}
+            {showCanvas && (
+              <ResizablePanel
+                id="canvas"
+                defaultSize={showDoc ? "62%" : "100%"}
+                minSize="25%"
+                className="h-full overflow-hidden"
+              >
+                <CanvasEditor
+                  workspaceId={workspaceId}
+                  initialSnapshot={canvasSnapshot}
+                  latestSnapshotRef={latestCanvasRef}
+                />
+              </ResizablePanel>
+            )}
+          </ResizablePanelGroup>
+        </ResizablePanel>
 
-        {/* Handle between Canvas/Doc and Agent */}
+        {/* Handle between Surfaces and Agent */}
         {isAgentOpen && (showDoc || showCanvas) && <ResizableHandle withHandle />}
 
         {/* Right: Ask Agent Panel */}
         {isAgentOpen && (
           <ResizablePanel
-            defaultSize={view === "both" ? "25%" : "28%"}
+            id="agent"
+            defaultSize="26%"
             minSize="18%"
             maxSize="45%"
+            className="h-full overflow-hidden"
           >
             <AgentChatPanel
               chat={chat}

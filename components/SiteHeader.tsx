@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Show, SignInButton, SignUpButton, UserButton, OrganizationSwitcher, useAuth } from "@clerk/nextjs";
+import { ClerkLoaded, ClerkLoading, Show, SignInButton, SignUpButton, UserButton, OrganizationSwitcher, useAuth } from "@clerk/nextjs";
 import { Button } from "@/components/ui/button";
 import { PlanButton } from "@/components/PlanButton";
 
@@ -27,39 +27,47 @@ export function SiteHeader() {
         </nav>
       )}
       <div className="flex items-center gap-3">
-        {/* <Show> swaps branches once Clerk resolves the session, so the header reflects real auth state */}
-        {/* Modal mode opens Clerk's form over the page; /sign-in and /sign-up stay for redirects. */}
-        <Show when="signed-out">
-          <SignInButton mode="modal">
-            <Button variant="ghost" size="sm" className="text-xs text-zinc-300 hover:text-white hover:bg-white/5">
-              Sign in
-            </Button>
-          </SignInButton>
-          <SignUpButton mode="modal">
-            <button
-              type="button"
-              className="h-8 px-3.5 bg-[#f59e0b] hover:bg-[#ea580c] text-black font-semibold text-xs rounded-lg shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
-            >
-              Get started
-            </button>
-          </SignUpButton>
-        </Show>
-        <Show when="signed-in">
-          {/* Membership-optional: hidePersonal=false lets a solo user stay on their personal
-              account instead of being forced to create/join an org. */}
-          <OrganizationSwitcher afterCreateOrganizationUrl="/dashboard" afterSelectOrganizationUrl="/dashboard" />
-          {isLandingPage ? (
-            <Link
-              href="/dashboard"
-              className="inline-flex items-center justify-center h-8 px-3.5 bg-[#f59e0b] hover:bg-[#ea580c] text-black font-semibold text-xs rounded-lg shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
-            >
-              Dashboard
-            </Link>
-          ) : (
-            <PlanButton />
-          )}
-          <UserButton />
-        </Show>
+        <ClerkLoading>
+          <div className="flex items-center gap-2">
+            <div className="h-8 w-16 animate-pulse rounded-lg bg-white/5" />
+            <div className="h-8 w-24 animate-pulse rounded-lg bg-white/10" />
+          </div>
+        </ClerkLoading>
+        <ClerkLoaded>
+          {/* <Show> swaps branches once Clerk resolves the session, so the header reflects real auth state */}
+          {/* Modal mode opens Clerk's form over the page; /sign-in and /sign-up stay for redirects. */}
+          <Show when="signed-out">
+            <SignInButton mode="modal">
+              <Button variant="ghost" size="sm" className="text-xs text-zinc-300 hover:text-white hover:bg-white/5">
+                Sign in
+              </Button>
+            </SignInButton>
+            <SignUpButton mode="modal">
+              <button
+                type="button"
+                className="h-8 px-3.5 bg-[#f59e0b] hover:bg-[#ea580c] text-black font-semibold text-xs rounded-lg shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+              >
+                Get started
+              </button>
+            </SignUpButton>
+          </Show>
+          <Show when="signed-in">
+            {/* Membership-optional: hidePersonal=false lets a solo user stay on their personal
+                account instead of being forced to create/join an org. */}
+            <OrganizationSwitcher afterCreateOrganizationUrl="/dashboard" afterSelectOrganizationUrl="/dashboard" />
+            {isLandingPage ? (
+              <Link
+                href="/dashboard"
+                className="inline-flex items-center justify-center h-8 px-3.5 bg-[#f59e0b] hover:bg-[#ea580c] text-black font-semibold text-xs rounded-lg shadow-sm transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+              >
+                Dashboard
+              </Link>
+            ) : (
+              <PlanButton />
+            )}
+            <UserButton />
+          </Show>
+        </ClerkLoaded>
       </div>
     </header>
   );

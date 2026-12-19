@@ -21,6 +21,24 @@ export async function getWorkspaceOwnerId(workspaceId: string) {
   return workspaceOwnerId(workspace);
 }
 
+const CLERK_BILLING_TIMEOUT_MS = 1500;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("Timed out")), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
 // The owner's plan features, looked up from Clerk on the server. This works for any owner, not
 // just the org selected in the viewer's switcher, and even for signed-out viewers (shared links).
 export async function getEntitlements(ownerId: string) {
@@ -29,9 +47,12 @@ export async function getEntitlements(ownerId: string) {
   const features = new Set<string>();
 
   try {
-    const subscription = isOrg
-      ? await clerk.billing.getOrganizationBillingSubscription(ownerId)
-      : await clerk.billing.getUserBillingSubscription(ownerId);
+    const subscription = await withTimeout(
+      isOrg
+        ? clerk.billing.getOrganizationBillingSubscription(ownerId)
+        : clerk.billing.getUserBillingSubscription(ownerId),
+      CLERK_BILLING_TIMEOUT_MS
+    );
     for (const item of subscription.subscriptionItems) {
       // past_due keeps access while Clerk retries the payment.
       if (item.status === "active" || item.status === "past_due") {
@@ -39,17 +60,23 @@ export async function getEntitlements(ownerId: string) {
       }
     }
   } catch {
-    // No subscription (or Clerk unreachable): treat as the free plan.
+    // No subscription (or Clerk unreachable/timed out): treat as the free plan.
   }
 
   const paid = PROMPT_FEATURES.find(({ feature }) => features.has(feature));
   let promptLimit = FREE_MONTHLY_PROMPTS;
   if (paid) {
-    const members = isOrg
-      ? ((await clerk.organizations.getOrganization({ organizationId: ownerId, includeMembersCount: true }))
-          .membersCount ?? 1)
-      : 1;
-    promptLimit = paid.perMember * members;
+    try {
+      const members = isOrg
+        ? ((await withTimeout(
+            clerk.organizations.getOrganization({ organizationId: ownerId, includeMembersCount: true }),
+            CLERK_BILLING_TIMEOUT_MS
+          )).membersCount ?? 1)
+        : 1;
+      promptLimit = paid.perMember * members;
+    } catch {
+      promptLimit = paid.perMember;
+    }
   }
 
   return {

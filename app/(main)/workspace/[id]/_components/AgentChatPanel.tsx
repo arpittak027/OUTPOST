@@ -50,7 +50,7 @@ export function AgentChatPanel({
 }) {
   const [input, setInput] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const { messages, sendMessage, stop, status, error } = chat;
+  const { messages, sendMessage, regenerate, stop, status, error } = chat;
   const openUpgrade = useUpgradeDialog();
 
   const isBusy = status === "submitted" || status === "streaming";
@@ -67,11 +67,26 @@ export function AgentChatPanel({
   };
 
   const handleRetry = () => {
-    const lastUserMsg = [...messages].reverse().find((m) => m.role === "user");
-    const lastPart = lastUserMsg?.parts?.find((p) => p.type === "text") as { text: string } | undefined;
-    if (lastPart?.text) {
-      sendMessage({ text: lastPart.text });
+    if (isBusy || messages.length === 0) return;
+    regenerate();
+  };
+
+  const formatErrorMessage = (rawMessage: string | undefined) => {
+    if (!rawMessage) {
+      return "The agent request was interrupted or timed out. Please try again.";
     }
+    try {
+      const parsed = JSON.parse(rawMessage) as { message?: string };
+      if (parsed.message) return parsed.message;
+    } catch {
+      // Raw text error message
+    }
+    if (rawMessage.includes("GOOGLE_GENERATIVE_AI_API_KEY")) {
+      return "Google Gemini API key is not configured on the server.";
+    }
+    return rawMessage.length > 220
+      ? "The agent request was interrupted or timed out. Please try again."
+      : rawMessage;
   };
 
   return (
@@ -247,7 +262,7 @@ export function AgentChatPanel({
                   </button>
                 </>
               ) : (
-                "The agent request was interrupted or timed out. Please try again."
+                formatErrorMessage(error.message)
               )}
             </p>
             {!error.message?.includes(PROMPT_LIMIT_ERROR) && (

@@ -1,10 +1,12 @@
 import { google } from "@ai-sdk/google";
 import { streamText, convertToModelMessages, type UIMessage } from "ai";
 import { auth } from "@clerk/nextjs/server";
+import { checkUser } from "@/actions/check-user";
 import { agentToolDefs } from "@/lib/agent-tools";
 import { PROMPT_LIMIT_ERROR } from "@/lib/plan-limits";
 import { prisma } from "@/lib/prisma";
 import { getPromptUsage, recordPrompt } from "@/lib/billing";
+import { canAccessWorkspace } from "@/lib/workspace-access";
 
 export const maxDuration = 30;
 export const dynamic = "force-dynamic";
@@ -37,21 +39,42 @@ Canvas layout rules: diagrams must never look cluttered or have overlapping shap
 - Give each ERD table its own column with at least 150px of horizontal clearance, since tables grow with their column count.`;
 
 const NOT_OPEN = "(not open in this view, so its tools will fail)";
+const COMPLETE_TOOL_STATES = new Set([
+  "approval-responded",
+  "output-available",
+  "output-error",
+  "output-denied",
+]);
+
+function isCompleteToolPart(part: UIMessage["parts"][number]) {
+  if (part.type !== "dynamic-tool" && !part.type.startsWith("tool-")) return true;
+  const toolPart = part as { state?: string; preliminary?: boolean };
+  return (
+    !!toolPart.state &&
+    COMPLETE_TOOL_STATES.has(toolPart.state) &&
+    toolPart.preliminary !== true
+  );
+}
 
 function sanitizeMessages(messages: UIMessage[]): UIMessage[] {
   if (!Array.isArray(messages) || messages.length === 0) return [];
 
   const result: UIMessage[] = [];
   for (const m of messages) {
-    if (!m || !m.role) continue;
+    if (!m || !m.role || !Array.isArray(m.parts)) continue;
 
-    // Skip empty assistant messages
+    // Strip incomplete tool parts from stopped/errored turns before merging adjacent user turns.
     if (m.role === "assistant") {
-      const hasText = m.parts?.some((p) => p.type === "text" && (p as { text?: string }).text?.trim());
-      const hasTools = m.parts?.some(
+      const cleanedParts = m.parts.filter(isCompleteToolPart);
+      const hasText = cleanedParts.some(
+        (p) => p.type === "text" && (p as { text?: string }).text?.trim()
+      );
+      const hasTools = cleanedParts.some(
         (p) => p.type.startsWith("tool-") || p.type === "dynamic-tool"
       );
       if (!hasText && !hasTools) continue;
+      result.push({ ...m, parts: cleanedParts });
+      continue;
     }
 
     const prev = result[result.length - 1];
@@ -65,7 +88,10 @@ function sanitizeMessages(messages: UIMessage[]): UIMessage[] {
         .filter((p) => p.type === "text")
         .map((p) => (p as { text: string }).text)
         .join("\n");
-      prev.parts = [{ type: "text", text: `${prevText}\n${currentText}` }];
+      result[result.length - 1] = {
+        ...prev,
+        parts: [{ type: "text", text: [prevText, currentText].filter(Boolean).join("\n") }],
+      };
       continue;
     }
 
@@ -79,38 +105,58 @@ export async function POST(req: Request) {
   const { userId, orgId } = await auth();
   if (!userId) return new Response("Unauthorized", { status: 401 });
 
-  const {
-    messages,
-    workspaceId,
-    canvasContext,
-    docContext,
-  }: {
+  if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim()) {
+    return Response.json(
+      { error: "missing_api_key", message: "GOOGLE_GENERATIVE_AI_API_KEY is not configured on the server." },
+      { status: 503 }
+    );
+  }
+
+  let body: {
     messages: UIMessage[];
     workspaceId: string;
     canvasContext: string | null;
     docContext: string | null;
-  } = await req.json();
+  };
+  try {
+    body = await req.json();
+  } catch {
+    return new Response("Invalid request body", { status: 400 });
+  }
 
-  // Single fast indexed DB query for workspace permissions & ownership
-  const workspace = await prisma.workspace.findUnique({
-    where: { id: workspaceId },
-    select: {
-      clerkOrgId: true,
-      creator: { select: { clerkId: true } },
-    },
-  });
+  const { messages, workspaceId, canvasContext, docContext } = body;
+
+  if (!workspaceId || !Array.isArray(messages)) {
+    return new Response("Invalid request body", { status: 400 });
+  }
+
+  // Fetch workspace access info and local User row in parallel
+  const [workspace, existingDbUser] = await Promise.all([
+    prisma.workspace.findUnique({
+      where: { id: workspaceId },
+      select: {
+        clerkOrgId: true,
+        creator: { select: { clerkId: true } },
+      },
+    }),
+    prisma.user.findUnique({
+      where: { clerkId: userId },
+      select: { id: true },
+    }),
+  ]);
   if (!workspace) return new Response("Workspace not found", { status: 404 });
 
   const isOwner = workspace.creator.clerkId === userId;
-  const isOrgMember = workspace.clerkOrgId && workspace.clerkOrgId === orgId;
-  if (!isOwner && !isOrgMember) {
+  const isOrgMember = Boolean(workspace.clerkOrgId && workspace.clerkOrgId === orgId);
+  if (!isOwner && !isOrgMember && !(await canAccessWorkspace(workspaceId))) {
     return new Response("Workspace not found", { status: 404 });
   }
 
   const ownerId = workspace.clerkOrgId ?? workspace.creator.clerkId;
+  const isNewUserPrompt = messages.at(-1)?.role === "user";
 
-  // Prompt quota limit check
-  if (messages.at(-1)?.role === "user") {
+  // Prompt quota limit check (only for user-initiated prompts, not tool-result follow-ups)
+  if (isNewUserPrompt) {
     try {
       const { used, limit } = await getPromptUsage(ownerId);
       if (used >= limit) {
@@ -122,23 +168,51 @@ export async function POST(req: Request) {
   }
 
   const sanitized = sanitizeMessages(messages);
-  const modelMessages = await convertToModelMessages(sanitized);
+  if (sanitized.length === 0) {
+    return new Response("No messages provided", { status: 400 });
+  }
 
-  // Fast Gemini 3.5 Flash Lite model for instant sub-2-second responses without serverless timeout
-  const result = streamText({
-    model: google("gemini-3.5-flash-lite"),
-    system: `${SYSTEM_PROMPT}\n\nCurrent canvas state:\n${canvasContext ?? NOT_OPEN}\n\nCurrent doc state:\n${docContext ?? NOT_OPEN}`,
-    tools: agentToolDefs,
-    messages: modelMessages,
-    maxRetries: 1,
-    onFinish: async () => {
-      try {
-        if (ownerId) await recordPrompt(ownerId, userId, workspaceId);
-      } catch {
-        // Record prompt non-blocking
-      }
-    },
-  });
+  try {
+    const modelMessages = await convertToModelMessages(sanitized, {
+      ignoreIncompleteToolCalls: true,
+      tools: agentToolDefs,
+    });
 
-  return result.toUIMessageStreamResponse();
+    // Fast Gemini 3.5 Flash Lite model for responsive tool calling within serverless limits
+    const result = streamText({
+      model: google("gemini-3.5-flash-lite"),
+      system: `${SYSTEM_PROMPT}\n\nCurrent canvas state:\n${canvasContext ?? NOT_OPEN}\n\nCurrent doc state:\n${docContext ?? NOT_OPEN}`,
+      tools: agentToolDefs,
+      messages: modelMessages,
+      maxRetries: 1,
+      onFinish: async () => {
+        if (!isNewUserPrompt || !ownerId) return;
+        try {
+          const resolvedDbUser = existingDbUser ?? (await checkUser());
+          if (resolvedDbUser) {
+            await recordPrompt(ownerId, resolvedDbUser.id, workspaceId);
+          }
+        } catch {
+          // Record prompt non-blocking
+        }
+      },
+    });
+
+    return result.toUIMessageStreamResponse({
+      onError: (err) => {
+        console.error("[api/agent] Stream error:", err);
+        if (err instanceof Error && err.message) return err.message;
+        return "Agent request failed. Please try again.";
+      },
+    });
+  } catch (err) {
+    console.error("[api/agent] Request failed:", err);
+    return Response.json(
+      {
+        error: "agent_error",
+        message: err instanceof Error && err.message ? err.message : "Agent request failed. Please try again.",
+      },
+      { status: 500 }
+    );
+  }
 }

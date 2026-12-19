@@ -3,10 +3,12 @@ import Link from "next/link";
 import { KanbanSquare, Plus } from "lucide-react";
 import { compareDesc } from "date-fns";
 import { checkUser } from "@/actions/check-user";
+import { describeServerError } from "@/lib/db-error";
 import { prisma } from "@/lib/prisma";
 import { getWorkspaceScope } from "@/lib/workspace-scope";
 import { withLastActivity, workspaceCardSelect } from "@/lib/workspace-status";
 import { Button } from "@/components/ui/button";
+import { RouteErrorState } from "@/components/RouteErrorState";
 import { WorkspaceDialog } from "@/components/WorkspaceDialog";
 import { RecentWorkspaces } from "./_components/RecentWorkspaces";
 import { DashboardPrompt } from "./_components/DashboardPrompt";
@@ -14,11 +16,28 @@ import { DashboardPrompt } from "./_components/DashboardPrompt";
 const RECENT_COUNT = 4;
 
 export default async function DashboardPage() {
-  const user = await checkUser();
+  let user = null;
+  try {
+    user = await checkUser();
+  } catch (error) {
+    console.error("[dashboard] checkUser failed:", error);
+    return <RouteErrorState title="Could not load dashboard" message={describeServerError(error)} />;
+  }
   if (!user) redirect("/sign-in");
 
-  const { orgName, where } = await getWorkspaceScope(user.id);
-  const workspaces = await prisma.workspace.findMany({ where, select: workspaceCardSelect });
+  let orgName = "Personal";
+  let workspaces: Awaited<
+    ReturnType<typeof prisma.workspace.findMany<{ select: typeof workspaceCardSelect }>>
+  > = [];
+  try {
+    const scope = await getWorkspaceScope(user.id);
+    orgName = scope.orgName;
+    workspaces = await prisma.workspace.findMany({ where: scope.where, select: workspaceCardSelect });
+  } catch (error) {
+    console.error("[dashboard] Failed to load workspaces:", error);
+    return <RouteErrorState title="Could not load workspaces" message={describeServerError(error)} />;
+  }
+
   const recent = workspaces
     .map(withLastActivity)
     .sort((a, b) => compareDesc(a.lastActivity, b.lastActivity))

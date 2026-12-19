@@ -1,23 +1,45 @@
 import { redirect } from "next/navigation";
 import { Plus } from "lucide-react";
 import { checkUser } from "@/actions/check-user";
+import { describeServerError } from "@/lib/db-error";
 import { prisma } from "@/lib/prisma";
 import { getWorkspaceScope } from "@/lib/workspace-scope";
 import { withLastActivity, workspaceCardSelect } from "@/lib/workspace-status";
 import { Button } from "@/components/ui/button";
+import { RouteErrorState } from "@/components/RouteErrorState";
 import { WorkspaceDialog } from "@/components/WorkspaceDialog";
 import { WorkspaceBoard } from "./_components/WorkspaceBoard";
 
 export default async function WorkspacesPage() {
-  const user = await checkUser();
+  let user = null;
+  try {
+    user = await checkUser();
+  } catch (error) {
+    console.error("[workspaces] checkUser failed:", error);
+    return <RouteErrorState title="Could not load workspaces" message={describeServerError(error)} />;
+  }
   if (!user) redirect("/sign-in");
 
-  const { orgName, where } = await getWorkspaceScope(user.id);
-  const workspaces = await prisma.workspace.findMany({
-    where,
-    select: { ...workspaceCardSelect, position: true },
-    orderBy: { position: "asc" },
-  });
+  let orgName = "Personal";
+  let workspaces: Awaited<
+    ReturnType<
+      typeof prisma.workspace.findMany<{
+        select: typeof workspaceCardSelect & { position: true };
+      }>
+    >
+  > = [];
+  try {
+    const scope = await getWorkspaceScope(user.id);
+    orgName = scope.orgName;
+    workspaces = await prisma.workspace.findMany({
+      where: scope.where,
+      select: { ...workspaceCardSelect, position: true },
+      orderBy: { position: "asc" },
+    });
+  } catch (error) {
+    console.error("[workspaces] Failed to load workspaces:", error);
+    return <RouteErrorState title="Could not load workspaces" message={describeServerError(error)} />;
+  }
 
   return (
     <div className="p-8">

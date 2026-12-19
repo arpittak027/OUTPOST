@@ -41,8 +41,9 @@ function plainText(node: unknown): string {
 
 const richText = (text: string) => toRichText(normalizeModelText(text));
 
-function resolveNewId(idMap: ShapeIdMap, callerId: string) {
-  const id = idMap.get(callerId) ?? createShapeId();
+function resolveNewId(editor: Editor, idMap: ShapeIdMap, callerId: string) {
+  const existing = idMap.get(callerId);
+  const id = existing && !editor.getShape(existing) ? existing : createShapeId();
   idMap.set(callerId, id);
   return id;
 }
@@ -113,7 +114,7 @@ export function executeCanvasTool(editor: Editor, idMap: ShapeIdMap, toolName: s
     case "createEllipse": {
       const input = defs[toolName].inputSchema.parse(rawInput);
       editor.createShape({
-        id: resolveNewId(idMap, input.id),
+        id: resolveNewId(editor, idMap, input.id),
         type: "geo",
         x: input.position.x,
         y: input.position.y,
@@ -130,7 +131,7 @@ export function executeCanvasTool(editor: Editor, idMap: ShapeIdMap, toolName: s
     case "createText": {
       const input = defs.createText.inputSchema.parse(rawInput);
       editor.createShape({
-        id: resolveNewId(idMap, input.id),
+        id: resolveNewId(editor, idMap, input.id),
         type: "text",
         x: input.position.x,
         y: input.position.y,
@@ -144,7 +145,7 @@ export function executeCanvasTool(editor: Editor, idMap: ShapeIdMap, toolName: s
       const from = lookupShape(editor, idMap, input.fromShapeId);
       const to = lookupShape(editor, idMap, input.toShapeId);
       if (!from || !to) return fail("fromShapeId or toShapeId does not refer to a known shape");
-      return createArrowBetween(editor, resolveNewId(idMap, input.id), { id: from.id }, { id: to.id }, input.label);
+      return createArrowBetween(editor, resolveNewId(editor, idMap, input.id), { id: from.id }, { id: to.id }, input.label);
     }
 
     case "updateShape": {
@@ -177,7 +178,7 @@ export function executeCanvasTool(editor: Editor, idMap: ShapeIdMap, toolName: s
       const input = defs.createEntityTable.inputSchema.parse(rawInput);
       const rows = input.columns.map(newRow);
       editor.createShape<EntityTableShape>({
-        id: resolveNewId(idMap, input.id),
+        id: resolveNewId(editor, idMap, input.id),
         type: "entity-table",
         x: input.position.x,
         y: input.position.y,
@@ -209,7 +210,7 @@ export function executeCanvasTool(editor: Editor, idMap: ShapeIdMap, toolName: s
       if (!fromTable || !toTable) return fail("Unknown table id");
       return createArrowBetween(
         editor,
-        resolveNewId(idMap, input.id),
+        resolveNewId(editor, idMap, input.id),
         { id: fromTable.id, anchor: rowAnchor(fromTable, input.fromColumnName) },
         { id: toTable.id, anchor: rowAnchor(toTable, input.toColumnName) }
       );

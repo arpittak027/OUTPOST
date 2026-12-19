@@ -14,11 +14,21 @@ export function useCollaborativeDoc(workspaceId: string, initialState: string | 
   const [savedState] = useState(initialState);
 
   useEffect(() => {
+    let active = true;
     const doc = new Y.Doc();
-    if (savedState) Y.applyUpdate(doc, fromBase64(savedState));
-    const provider = new SupabaseYjsProvider(doc, workspaceId, () => setCollab({ doc, provider }));
+    if (savedState) {
+      try {
+        Y.applyUpdate(doc, fromBase64(savedState));
+      } catch {
+        // Ignore corrupt stored state and fall back to JSON content
+      }
+    }
+    const provider = new SupabaseYjsProvider(doc, workspaceId, () => {
+      if (active) setCollab({ doc, provider });
+    });
 
     return () => {
+      active = false;
       provider.destroy();
       doc.destroy();
     };

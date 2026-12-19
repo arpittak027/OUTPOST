@@ -6,9 +6,98 @@ import { Check } from "lucide-react";
 import { useAuth, useOrganization } from "@clerk/nextjs";
 import { CheckoutButton, usePlans, useSubscription } from "@clerk/nextjs/experimental";
 import { Button } from "@/components/ui/button";
+import { FREE_MONTHLY_PROMPTS, FREE_WORKSPACE_LIMIT } from "@/lib/plan-limits";
 
 type PayerType = "user" | "organization";
 type Plan = NonNullable<ReturnType<typeof usePlans>["data"]>[number];
+
+type FallbackPlan = {
+  id: string;
+  name: string;
+  description: string;
+  amount: string;
+  unit: string;
+  isDefault: boolean;
+  isFeatured?: boolean;
+  features: string[];
+};
+
+const FALLBACK_PLANS: Record<PayerType, FallbackPlan[]> = {
+  user: [
+    {
+      id: "fallback-free-user",
+      name: "Free",
+      description: "Core AI canvas and collaborative documents for solo builders.",
+      amount: "$0",
+      unit: "forever",
+      isDefault: true,
+      features: [
+        `Up to ${FREE_WORKSPACE_LIMIT} workspaces`,
+        `${FREE_MONTHLY_PROMPTS} AI agent prompts / month`,
+        "Live tldraw canvas & BlockNote docs",
+      ],
+    },
+    {
+      id: "fallback-pro-user",
+      name: "Pro",
+      description: "Higher agent limits, sharing, and PDF export for power users.",
+      amount: "Pro",
+      unit: "via Clerk Billing",
+      isDefault: false,
+      isFeatured: true,
+      features: [
+        "Unlimited workspaces",
+        "500 AI agent prompts / month",
+        "Public read-only share links",
+        "Doc & canvas PDF export",
+      ],
+    },
+  ],
+  organization: [
+    {
+      id: "fallback-free-org",
+      name: "Free",
+      description: "Try Outpost together with your team.",
+      amount: "$0",
+      unit: "forever",
+      isDefault: true,
+      features: [
+        `Up to ${FREE_WORKSPACE_LIMIT} team workspaces`,
+        `${FREE_MONTHLY_PROMPTS} AI agent prompts / month`,
+        "Real-time multiplayer docs & canvas",
+      ],
+    },
+    {
+      id: "fallback-team-org",
+      name: "Team",
+      description: "Collaborate across your organization with per-member prompt pools.",
+      amount: "Team",
+      unit: "per member · via Clerk Billing",
+      isDefault: false,
+      isFeatured: true,
+      features: [
+        "Unlimited team workspaces",
+        "500 AI agent prompts / member / month",
+        "Public read-only share links",
+        "Doc & canvas PDF export",
+      ],
+    },
+    {
+      id: "fallback-scale-org",
+      name: "Scale",
+      description: "Maximum monthly agent capacity for heavy product teams.",
+      amount: "Scale",
+      unit: "per member · via Clerk Billing",
+      isDefault: false,
+      features: [
+        "Unlimited team workspaces",
+        "2,000 AI agent prompts / member / month",
+        "Public read-only share links",
+        "Doc & canvas PDF export",
+      ],
+    },
+  ],
+};
 
 const TABS: { value: PayerType; label: string }[] = [
   { value: "user", label: "Personal" },
@@ -46,7 +135,7 @@ export function PricingPlans({
   description?: string;
   onCheckoutStart?: () => void;
 }) {
-  const { isSignedIn, orgId } = useAuth();
+  const { isLoaded, isSignedIn, orgId } = useAuth();
   const [tab, setTab] = useState<PayerType | null>(null);
   // Until the visitor picks a tab, show the plans for where they currently are.
   const payerType = tab ?? (orgId ? "organization" : "user");
@@ -60,8 +149,12 @@ export function PricingPlans({
     subscription?.subscriptionItems.filter((item) => item.status === "active").map((item) => item.plan.id)
   );
   const sortedPlans = sortPlans(plans ?? []);
+  const loading = !isLoaded || isLoading;
+  const showFallback = !loading && sortedPlans.length === 0;
+  const fallbackPlans = FALLBACK_PLANS[payerType];
   // Only the entry-level paid plan (Pro, or Team) is highlighted, not every paid tier.
   const featuredPlanId = sortedPlans.find((plan) => !plan.isDefault)?.id;
+  const cardCount = showFallback ? fallbackPlans.length : sortedPlans.length;
 
   return (
     // w-full: inside a grid (like the dialog), mx-auto alone would shrink this to fit its content.
@@ -88,10 +181,67 @@ export function PricingPlans({
         ))}
       </div>
 
-      <div className={`grid gap-6 ${sortedPlans.length > 2 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
-        {isLoading
+      <div className={`grid gap-6 ${cardCount > 2 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
+        {loading
           ? [0, 1].map((i) => <div key={i} className="h-96 animate-pulse rounded-2xl border border-white/8 bg-white/3" />)
-          : sortedPlans.map((plan) => {
+          : showFallback
+            ? fallbackPlans.map((plan) => {
+                const isCurrent = !!isSignedIn && plan.isDefault;
+                const isFeatured = !!plan.isFeatured;
+
+                return (
+                  <div
+                    key={plan.id}
+                    className={`relative flex flex-col rounded-2xl border p-7 ${
+                      isFeatured
+                        ? "border-primary/40 bg-primary/4 shadow-2xl shadow-primary/5"
+                        : "border-white/10 bg-white/2"
+                    }`}
+                  >
+                    {isFeatured && payerType === "organization" && (
+                      <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground shadow-lg shadow-primary/20">
+                        Popular
+                      </span>
+                    )}
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-lg font-semibold">{plan.name}</h3>
+                      {isCurrent && (
+                        <span className="rounded-full border border-white/15 px-2.5 py-0.5 text-xs text-muted-foreground">
+                          Current plan
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1.5 text-sm text-muted-foreground">{plan.description}</p>
+
+                    <div className="mt-6 flex items-baseline gap-2">
+                      <span className="font-heading text-4xl font-semibold tracking-tight">{plan.amount}</span>
+                      <span className="text-sm text-muted-foreground">{plan.unit}</span>
+                    </div>
+
+                    <ul className="mt-6 mb-8 flex-1 space-y-2.5">
+                      {plan.features.map((feature) => (
+                        <li key={feature} className="flex items-start gap-2.5 text-sm">
+                          <Check className="mt-0.5 size-4 shrink-0 text-primary" />
+                          {feature}
+                        </li>
+                      ))}
+                    </ul>
+
+                    {!isSignedIn ? (
+                      <Button asChild size="lg" variant={isFeatured ? "default" : "outline"} className="w-full">
+                        <Link href="/sign-up">{plan.isDefault ? "Get started" : `Start free, upgrade to ${plan.name}`}</Link>
+                      </Button>
+                    ) : plan.isDefault ? (
+                      <Button size="lg" variant="outline" className="w-full" disabled>
+                        Current plan
+                      </Button>
+                    ) : (
+                      <Note>Paid plans require Clerk Billing to be enabled in the Clerk dashboard.</Note>
+                    )}
+                  </div>
+                );
+              })
+            : sortedPlans.map((plan) => {
               const price = planPrice(plan);
               const isCurrent =
                 activePlanIds.has(plan.id) || (!!isSignedIn && plan.isDefault && activePlanIds.size === 0);

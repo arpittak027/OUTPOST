@@ -10,6 +10,7 @@ import { supabase } from "@/lib/supabase";
 import { fromBase64, toBase64 } from "@/lib/base64";
 
 const PEER_SYNC_WAIT_MS = 500;
+const CONNECTION_FALLBACK_MS = 1500;
 
 // Syncs a Yjs document between everyone viewing the same doc, over a Supabase Realtime channel.
 // Three broadcast events: "update" (doc changes), "awareness" (cursors/names) and "sync-request"
@@ -20,32 +21,54 @@ const PEER_SYNC_WAIT_MS = 500;
 // realtime.messages) and sign clients in with their Clerk session token.
 export class SupabaseYjsProvider {
   readonly awareness: Awareness;
-  private channel: RealtimeChannel;
+  private channel: RealtimeChannel | null = null;
   private subscribed = false;
   private isReady = false;
   private readyTimeout?: ReturnType<typeof setTimeout>;
 
   // onReady fires once, shortly after joining (giving peers a moment to send unsaved edits),
-  // or right away if Realtime can't connect, so the editor still opens with the saved state.
+  // or right away if Realtime is unconfigured/can't connect, so the editor still opens with the saved state.
   constructor(
     private doc: Y.Doc,
     roomId: string,
     private onReady: () => void
   ) {
     this.awareness = new Awareness(doc);
+
+    if (!supabase) {
+      this.readyTimeout = setTimeout(this.markReady, 0);
+      return;
+    }
+
+    // Ensure the editor opens with persisted Postgres state even if Realtime hangs/is paused.
+    const fallbackTimeout = setTimeout(this.markReady, CONNECTION_FALLBACK_MS);
+
     this.channel = supabase.channel(`doc:${roomId}`, { config: { broadcast: { self: false } } });
 
     this.channel
       .on("broadcast", { event: "update" }, ({ payload }) => {
-        Y.applyUpdate(this.doc, fromBase64(payload.update), this);
+        try {
+          if (typeof payload?.update === "string") {
+            Y.applyUpdate(this.doc, fromBase64(payload.update), this);
+          }
+        } catch {
+          // Ignore malformed remote updates
+        }
       })
       .on("broadcast", { event: "awareness" }, ({ payload }) => {
-        applyAwarenessUpdate(this.awareness, fromBase64(payload.update), this);
+        try {
+          if (typeof payload?.update === "string") {
+            applyAwarenessUpdate(this.awareness, fromBase64(payload.update), this);
+          }
+        } catch {
+          // Ignore malformed remote awareness updates
+        }
       })
       .on("broadcast", { event: "sync-request" }, () => {
         this.sendFullState();
       })
       .subscribe((status) => {
+        clearTimeout(fallbackTimeout);
         if (status !== "SUBSCRIBED") {
           this.subscribed = false;
           this.markReady();
@@ -73,6 +96,7 @@ export class SupabaseYjsProvider {
   ) => {
     if (origin === this) return;
     const changed = [...added, ...updated, ...removed];
+    if (changed.length === 0) return;
     this.send("awareness", { update: toBase64(encodeAwarenessUpdate(this.awareness, changed)) });
   };
 
@@ -91,7 +115,7 @@ export class SupabaseYjsProvider {
   }
 
   private send(event: string, payload: Record<string, unknown>) {
-    if (!this.subscribed) return;
+    if (!this.subscribed || !this.channel) return;
     this.channel.send({ type: "broadcast", event, payload });
   }
 
@@ -103,6 +127,8 @@ export class SupabaseYjsProvider {
     this.doc.off("update", this.handleDocUpdate);
     this.awareness.off("update", this.handleAwarenessUpdate);
     this.awareness.destroy();
-    supabase.removeChannel(this.channel);
+    if (supabase && this.channel) {
+      supabase.removeChannel(this.channel);
+    }
   }
 }

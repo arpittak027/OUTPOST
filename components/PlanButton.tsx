@@ -29,7 +29,10 @@ export function PlanButton({ upgradeOnlyWhenOut = false }: { upgradeOnlyWhenOut?
   // Refetch when switching between the personal account and an org, and after agent responses.
   useEffect(() => {
     let cancelled = false;
-    const load = () => getActivePromptUsage().then((next) => !cancelled && setUsage(next));
+    const load = () =>
+      getActivePromptUsage()
+        .then((next) => !cancelled && setUsage(next))
+        .catch(() => !cancelled && setUsage(null));
     load();
     window.addEventListener(USAGE_CHANGED_EVENT, load);
     return () => {

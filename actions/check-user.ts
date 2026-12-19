@@ -35,12 +35,17 @@ export async function checkUser() {
     });
   }
 
-  return prisma.user.create({
-    data: {
-      clerkId: clerkUser.id,
-      email,
-      name: `${clerkUser.firstName ?? ""} ${clerkUser.lastName ?? ""}`.trim() || null,
-      imageUrl: clerkUser.imageUrl,
-    },
-  });
+  try {
+    return await prisma.user.create({
+      data: {
+        clerkId: clerkUser.id,
+        email,
+        name: `${clerkUser.firstName ?? ""} ${clerkUser.lastName ?? ""}`.trim() || null,
+        imageUrl: clerkUser.imageUrl,
+      },
+    });
+  } catch {
+    // Handle concurrent first-load race conditions where another request created the row first.
+    return prisma.user.findUnique({ where: { clerkId: clerkUser.id } });
+  }
 }

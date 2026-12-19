@@ -6,7 +6,7 @@ const SUMMARY_BLOCK_CHARS = 400;
 // A new doc is a single empty paragraph; treat that as empty so content replaces it.
 function isEmptyDoc(blocks: Block[]) {
   const [first] = blocks;
-  return blocks.length === 1 && first.type === "paragraph" && !first.children.length &&
+  return blocks.length === 1 && !!first && first.type === "paragraph" && !first.children.length &&
     Array.isArray(first.content) && first.content.length === 0;
 }
 
@@ -25,7 +25,9 @@ export function summarizeDoc(editor: BlockNoteEditor) {
 
 function toBlocks(editor: BlockNoteEditor, markdown: string) {
   if (!markdown.trim()) throw new Error("The Markdown is empty");
-  return editor.tryParseMarkdownToBlocks(normalizeModelText(markdown));
+  const blocks = editor.tryParseMarkdownToBlocks(normalizeModelText(markdown));
+  if (blocks.length === 0) throw new Error("Could not parse any blocks from the Markdown");
+  return blocks;
 }
 
 export function executeDocTool(editor: BlockNoteEditor, toolName: string, rawInput: unknown): ToolResult {

@@ -1,6 +1,14 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
 
+const projectRoot = path.dirname(fileURLToPath(import.meta.url));
+
 const nextConfig: NextConfig = {
+  turbopack: {
+    root: projectRoot,
+  },
+  serverExternalPackages: ["@prisma/client", "@prisma/adapter-pg", "pg"],
   // Clerk serves user avatars from here (shown on the workspace board cards).
   images: {
     remotePatterns: [{ protocol: "https", hostname: "img.clerk.com" }],
